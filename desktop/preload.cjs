@@ -10,5 +10,7 @@ contextBridge.exposeInMainWorld('lensplay', {
     ipcRenderer.on('lens:linked-code', listener)
     return () => { ipcRenderer.removeListener('lens:linked-code', listener) }
   },
+  cameraAccess: () => ipcRenderer.invoke('lens:camera-access'),
+  askCameraAccess: () => ipcRenderer.invoke('lens:ask-camera-access'),
   setPinned: pinned => ipcRenderer.invoke('lens:pin', pinned)
 })

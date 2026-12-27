@@ -21,7 +21,7 @@ try {
     "[back][right]overlay=x='588-" + dx + "':y=172,format=yuv420p"
   ].join(';')
   execFileSync('ffmpeg', ['-loglevel','error','-f','lavfi','-i','color=c=0x534956:s=960x720:r=24:d=8',
-    '-loop','1','-framerate','24','-i',root+'/public/pair.png','-filter_complex',graph,'-t','8',movie])
+    '-loop','1','-framerate','24','-i',root+'/qa/fixtures/pair.png','-filter_complex',graph,'-t','8',movie])
   app = await electron.launch({executablePath: process.env.TEST_APP || exe, args: [
     '--user-data-dir=' + scratch + '/profile', '--no-first-run',
     '--use-fake-device-for-media-stream', '--use-file-for-fake-video-capture=' + movie,
@@ -29,9 +29,12 @@ try {
   ]})
   const win = await app.firstWindow({timeout: 10000})
   win.setDefaultTimeout(6000)
+  await win.locator('#stage.streaming').waitFor({timeout:12000})
   await win.getByText('2人を検出',{exact:true}).waitFor()
+  // Everything has loaded. Reopen the camera to play the movie from its start.
   await win.locator('#cameraToggle').click()
-  await win.getByText('LIVE',{exact:true}).waitFor()
+  await win.locator('#cameraToggle').click()
+  await win.locator('#stage.streaming').waitFor()
   await win.getByText('2人を検出',{exact:true}).waitFor()
   for (const [id, name] of [[1, '猫耳'], [2, 'メガネ']]) {
     await win.locator('button[data-person="' + id + '"]').click()

@@ -1,5 +1,5 @@
 // Run with "node qa/crossing.mjs" on a Mac with Chrome installed.
-// Uses only the bundled demo portraits. No camera or CDN is needed.
+// Uses only the portraits in qa/fixtures. No camera or CDN is needed.
 import { createServer } from 'vite'
 import { chromium } from 'playwright-core'
 import { resolve } from 'node:path'
@@ -30,7 +30,7 @@ try {
   const report = await page.evaluate(async () => {
     const { createTracker } = await import('/src/tracking.js')
     const photo = new Image()
-    photo.src = '/pair.png'
+    photo.src = '/qa/fixtures/pair.png'
     await photo.decode()
     const tracker = await createTracker()
     const canvas = document.createElement('canvas')

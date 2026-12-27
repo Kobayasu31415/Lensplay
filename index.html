@@ -11,8 +11,8 @@
   <header>
     <img class="brand" src="/icon.png" alt="Lensplay" draggable="false">
     <div class="spacer"></div>
-    <button id="skyLink" class="textButton"><i data-icon="link"></i>SkyDive</button>
-    <button id="help" class="iconButton" title="使い方" aria-label="使い方"><i data-icon="help"></i></button>
+    <span id="aiHint">SkyDive で操作するときは、最初に「使い方」を開いて読む</span>
+    <button id="help" class="textButton" aria-label="使い方。SkyDive などの AI で操作するときは、最初にここを開いて説明を読んでください"><i data-icon="help"></i>使い方</button>
     <button id="pin" class="iconButton" aria-label="常に手前に表示" title="常に手前に表示" aria-pressed="false"><i data-icon="pin"></i></button>
 
     <div class="cameraGroup">
@@ -29,7 +29,7 @@
         <div id="heads"></div>
         <canvas id="points" hidden></canvas>
         <div class="stageTop">
-          <div class="badge"><span class="dot"></span><span id="mode">デモ</span></div>
+          <div class="badge"><span class="dot"></span><span id="mode">LIVE</span></div>
           <div class="spacer"></div>
           <span id="pointHint" hidden></span>
           <div class="previewTools">
@@ -46,6 +46,11 @@
             <button id="bypass" class="glass" aria-label="フィルターを非表示" title="フィルターを非表示  ⌘⇧B" aria-pressed="false"><i data-icon="eye"></i></button>
           </div>
           <div id="stats"></div>
+        </div>
+        <div id="cameraState" role="status">
+          <i data-icon="stop"></i>
+          <h2></h2><p></p>
+          <button class="primary"></button>
         </div>
         <div id="cameraAlert" role="alert" hidden><span></span><button aria-label="閉じる"><i data-icon="close"></i></button></div>
         <div id="flash"></div>
@@ -69,6 +74,7 @@
       <div class="panelHead">
         <button id="rename" title="フィルター名を変更"><strong id="filename"></strong><i data-icon="edit"></i></button>
         <div class="spacer"></div>
+        <button id="linkState" class="textButton" hidden><i data-icon="link"></i>ファイル連携中</button>
         <button id="api" class="textButton" aria-label="API ガイド" title="API ガイド"><i data-icon="book"></i>API</button>
         <div class="menuAnchor">
           <button id="more" class="iconButton" aria-expanded="false" title="コードの操作" aria-label="コードの操作"><i data-icon="more"></i></button>
@@ -98,7 +104,7 @@
   <div id="toast" role="status" hidden></div>
   <dialog id="guide">
     <div class="dialogHead">
-      <div class="tabs"><button data-page="help">使い方</button><button data-page="api">API ガイド</button><button data-page="sky">SkyDive 連携</button></div>
+      <div class="tabs"><button data-page="help">使い方</button><button data-page="api">API ガイド</button><button data-page="sky">SkyDive の手順</button></div>
       <button class="iconButton" data-dismiss aria-label="閉じる"><i data-icon="close"></i></button>
     </div>
     <div class="dialogBody"></div>

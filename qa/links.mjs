@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import assert from 'node:assert/strict'
 const scratch=(process.env.QA_DIR||'..')+'/'
 const profile=fs.mkdtempSync(path.resolve(scratch+'linktest-'))
-const app=await electron.launch({executablePath:process.env.TEST_APP||exe,args:['--user-data-dir='+profile,'--use-fake-device-for-media-stream','--no-first-run',...process.env.TEST_APP?[]:['.']]})
+const app=await electron.launch({executablePath:process.env.TEST_APP||exe,args:['--user-data-dir='+profile,'--use-fake-device-for-media-stream','--use-file-for-fake-video-capture='+path.resolve(scratch+'solo.y4m'),'--no-first-run',...process.env.TEST_APP?[]:['.']]})
 const win=await app.firstWindow({timeout:9500})
 const errors=[]
 try{
@@ -14,10 +14,7 @@ try{
   const click=id=>win.locator(id).click(),txt=id=>win.locator(id).innerText()
   const status=async value=>win.waitForFunction(v=>document.getElementById('status').textContent===v,value)
   const pixel=async hex=>win.waitForFunction(str=>Array.from(document.querySelector('#preview').getContext('2d').getImageData(1,1,1,1).data).slice(0,3).join(',')===str,hex)
-  await win.waitForFunction(()=>document.getElementById("trackerText").textContent==="2人を検出",null,{timeout:12000})
-  await click('#cameraList')
-  await win.getByText('デモ画像（1人）',{exact:true}).click()
-  await win.getByText('顔を検出',{exact:true}).waitFor()
+  await win.getByText('顔を検出',{exact:true}).waitFor({timeout:12000})
   await status('適用中')
   await win.waitForTimeout(350)
   await win.screenshot({path:scratch+'ui-new.png',scale:'css'})
@@ -38,13 +35,15 @@ try{
   await win.waitForTimeout(250)
   assert.match(fs.readFileSync(profile+'/code.js','utf8'),/#52daff/)
   console.log('export PNG+JS ok')
-  await click('#skyLink')
+  await click('#help')
+  await click('[data-page="sky"]')
   await win.screenshot({path:scratch+'sky-new.png',scale:'css'})
   await click('#toggleLink')
   await win.locator('#linkInfo.connected').waitFor()
   assert.match(fs.readFileSync(dest,'utf8'),/#52daff/)
   assert((await txt('#guide pre')).includes(dest))
   await win.keyboard.press('Escape')
+  assert.equal(await win.locator('#linkState').isVisible(),true)
   const red='ctx.fillStyle = "#ff0000"; ctx.fillRect(0,0,W,H)'
   fs.writeFileSync(dest,red)
   await pixel('255,0,0')
@@ -58,7 +57,7 @@ try{
   await win.keyboard.press('Meta+l')
   await win.keyboard.insertText(red)
   await pixel('255,0,0')
-  assert.equal(await txt('#skyLink'),'SkyDive')
+  assert.equal(await win.locator('#linkState').isVisible(),false)
   fs.writeFileSync(dest,'throw Error()')
   await win.waitForTimeout(700)
   await status('適用中')

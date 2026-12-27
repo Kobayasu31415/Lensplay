@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, Menu, protocol, screen, session } = require('electron')
+const { app, BrowserWindow, dialog, ipcMain, Menu, protocol, screen, session, systemPreferences } = require('electron')
 const fs = require('node:fs/promises')
 const path = require('node:path')
 
@@ -176,6 +176,11 @@ function registerActions(win) {
   }
 
   registerLink(win, handle)
+  // Read the macOS setting directly: getUserMedia alone cannot tell a denied
+  // camera from a restricted or busy one. A fake test device needs no consent.
+  const fakeCamera = app.commandLine.hasSwitch('use-fake-device-for-media-stream')
+  handle('camera-access', () => fakeCamera ? 'granted' : systemPreferences.getMediaAccessStatus('camera'))
+  handle('ask-camera-access', () => fakeCamera || systemPreferences.askForMediaAccess('camera'))
   handle('pin', pinned => {
     win.setAlwaysOnTop(pinned === true)
     return win.isAlwaysOnTop()

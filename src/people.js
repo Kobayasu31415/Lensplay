@@ -37,11 +37,10 @@ export class People {
       if(nearest)this.pick(nearest)
     }
   }
-  reset(id, second=null) {
+  reset(id) {
     this.base=id
-    this.target=second ? 1 : 0
+    this.target=0
     this.assigned.clear()
-    if(second) this.assigned.set(2,second)
     this.update([],[],true)
   }
   keyFor(id) {return this.assigned.has(id) ? this.assigned.get(id) : this.base}

@@ -45,20 +45,15 @@ const editor=makeEditor($('#editor'),changed,run)
 const people=new People(items,selected.id,focusItem,toggleNone,toast)
 const camera=new Camera(renderer,{
   onFaces:(faces,tracks)=>people.update(faces,tracks),
-  onChangeSource:source=>{
+  onChangeSource:()=>{
     clearTimeout(edited)
     renderer.clear()
-    people.reset(selected.id, source==='pair'?secondDemoFilter():null)
+    people.reset(selected.id)
     highlight()
     apply(selected.applied)
   },
 })
 camera.selectPerson=id=>people.pick(id)
-function secondDemoFilter() {
-  const id=selected.id==='glasses'?'cat':'glasses'
-  // Don't auto-run a second custom program from a previous version.
-  return items.find(i=>i.id===id)?.applied===presets.find(p=>p.id===id)?.code ? id : null
-}
 function apply(code) {
   renderer.compile(code,people.scene(selected.id,code))
 }
@@ -102,18 +97,15 @@ const link = {
     this.path = path
     live=true
     $('#live').setAttribute('aria-checked',true)
-    $('#skyLink').classList.add('linked')
-    $('#skyLink').title=path
-    $('#skyLink').lastChild.textContent='SkyDive 連携中'
+    $('#linkState').hidden=false
+    $('#linkState').title=path
     save()
   },
   stop(message='連携を終了しました') {
     if (!this.path) return
     this.path=null
     bridge.stopLink()
-    $('#skyLink').classList.remove('linked')
-    $('#skyLink').removeAttribute('title')
-    $('#skyLink').lastChild.textContent='SkyDive'
+    $('#linkState').hidden=true
     toast(message)
   },
 }
@@ -264,7 +256,7 @@ cards.addEventListener('wheel',e=>{
   }
 },{passive:false})
 makeCards()
-people.reset(selected.id,secondDemoFilter())
+people.reset(selected.id)
 editor.set(selected.draft)
 highlight()
 apply(selected.applied)

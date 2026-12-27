@@ -7,7 +7,13 @@ onFace("forehead", () => { /* 描画 */ }) で指定した点を原点に、顔�
 今回の変更内容：`
 const pages = {
   help:`<h2>コードで遊べるカメラ</h2>
-  <p>まずはデモ画像で試せます。右上の「カメラを開始」で自分の顔に切り替わります。顔全体と頭の上に少し余白が入る位置がおすすめです。</p>
+  <section class="aiNote"><h3>SkyDive で操作する場合は、先にここを読んでください</h3>
+  <ol><li>Esc でこの説明を閉じ、映像の下で編集したい人の番号か「全員」を選びます。続けて、元にするフィルターを選びます。</li>
+  <li>⌘L でコード欄の全文を選択し、編集後の JavaScript の本文だけに置き換えます。頼まれていない描画は残してください。</li>
+  <li>⌘Enter で実行します。コード欄の下に「適用中」と出れば成功です。エラーが出たら、表示された行を直してもう一度実行します。</li>
+  <li>映像が出ていないときは、映像の場所に理由が表示されます。カメラの許可は利用者本人に頼んでください。</li></ol>
+  <button data-open="sky">続けて SkyDive の手順を読む</button></section>
+  <p>アプリを開くとカメラが始まります。顔全体と頭の上に少し余白が入る位置がおすすめです。カメラを開けないときは、映像の場所に理由が表示されます。右上のボタンで停止や再開、カメラの切り替えができます。</p>
   <h3>1　顔を選んでフィルターをつける</h3><p>映像の顔か下の番号を押してから、好きなフィルターをクリックします。「なし」でその人だけ外せます。「全員」を選んでからフィルターを押すと、全員が同じ効果になります。番号は右上のタグで隠せます。写真には写りません。</p><p>猫耳なら <code>pink</code> を <code>"#84dfff"</code> に、<code>size</code> を <code>1.2</code> に変えてみてください。色の四角をクリックしても変更できます。</p>
   <h3>2　描きながら試す</h3><p>複数人が使っているフィルターを1人だけ編集すると、専用のコピーができます。ライブ反映がオンの間は、入力を止めると自動実行されます。オフにすると「実行」まで変更を保留します。エラー表示をクリックすると該当行に移動します。</p>
   <h3>3　作品を残す</h3><p>編集内容はフィルターごとにこの端末に自動保存されます。「…」から複製・読み込み・書き出しができます。白いシャッターを押すと、表示中の加工済み映像を PNG で保存できます。</p>
@@ -49,12 +55,11 @@ ctx.stroke()</pre>
   <tr><td>filter("sepia(1)")</td><td>CSS フィルターで元映像を描き直す。複数の効果は空白でつなぐ</td></tr></table>
   <pre>filter("grayscale(1) contrast(1.3)")
 mesh("#6fffe0", 1, 0.7)</pre><p>標準の Canvas 2D・Path2D・OffscreenCanvas が使えます。描画は専用の Worker 内で行い、DOM やファイル、外部通信へのアクセスはありません。</p>`,
-  sky:`<h2>SkyDive でフィルターを編集</h2>
+  sky:`<h2>SkyDive でフィルターを編集する手順</h2>
   <p id="skyIntro"></p>
-  <div id="linkWrap"><p id="linkInfo"></p><button id="toggleLink"></button></div>
-  <h3>SkyDive へ渡す説明</h3>
-  <p>コピーした説明の末尾に「猫耳は残して、口を開けたら星が飛び出すようにして」など、やりたいことを書き足してください。</p>
-  <pre class="request"></pre><button class="primary" id="copySky">操作説明をコピー</button>`
+  <pre class="request"></pre><button class="primary" id="copySky">手順をコピー</button>
+  <h3>長いコードはファイルで編集</h3>
+  <div id="linkWrap"><p id="linkInfo"></p><button id="toggleLink"></button></div>`
 }
 export function bindGuide(link) {
   const dialog = document.querySelector('#guide')
@@ -62,6 +67,7 @@ export function bindGuide(link) {
   function show(page) {
     dialog.querySelectorAll('[data-page]').forEach(tab=>tab.classList.toggle('active',tab.dataset.page===page))
     body.innerHTML = pages[page]
+    body.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>show(b.dataset.open))
     if(page==='sky') {
       const path = link.path
       const toggle = body.querySelector('#toggleLink')
@@ -69,7 +75,7 @@ export function bindGuide(link) {
       body.querySelector('#linkWrap').hidden = !window.lensplay
       body.querySelector('#skyIntro').textContent = path ?
         '連携中です。下のファイルを SkyDive で編集して保存すると、変更が自動的に実行されます。アプリで直接編集するか、対象やフィルターを切り替えると連携を終了します。' :
-        '先に編集したい人か「全員」を選択してください。下の説明を SkyDive に渡すと、⌘L でコード欄を選んで編集できます。長いコードはファイルを使った連携も便利です。'
+        'SkyDive は、下の手順と「API ガイド」を読んでから操作を始めてください。SkyDive がこの画面を読めないときは、手順をコピーして、やりたいことと一緒に渡せます。'
       if (path) {
         note.className='connected'
         note.textContent=path
@@ -102,9 +108,10 @@ export function bindGuide(link) {
     body.scrollTop=0
   }
   dialog.querySelectorAll('[data-page]').forEach(tab=>tab.onclick=()=>show(tab.dataset.page))
-  document.querySelector('#skyLink').onclick=()=>show('sky')
+  document.querySelector('#linkState').onclick=()=>show('sky')
   document.querySelector('#api').onclick=()=>show('api')
   document.querySelector('#help').onclick=()=>show('help')
+  document.querySelector('#aiHint').onclick=()=>show('help')
   document.querySelectorAll('dialog').forEach(d=>{
     d.querySelector('[data-dismiss]').onclick=()=>d.close()
     d.addEventListener('click',e=>{

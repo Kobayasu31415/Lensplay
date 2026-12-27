@@ -1,4 +1,4 @@
-// Exercise the full UI and the built-in image pair, without a camera.
+// Exercise the full UI with two people on a virtual camera.
 import { _electron as electron } from 'playwright-core'
 import exe from 'electron'
 import path from 'node:path'
@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import assert from 'node:assert/strict'
 const scratch=(process.env.QA_DIR||'..')+'/'
 const profile=fs.mkdtempSync(path.resolve(scratch+'multi-'))
-const app=await electron.launch({executablePath:process.env.TEST_APP||exe,args:['--user-data-dir='+profile,'--use-fake-device-for-media-stream','--no-first-run',...process.env.TEST_APP?[]:['.']]})
+const app=await electron.launch({executablePath:process.env.TEST_APP||exe,args:['--user-data-dir='+profile,'--use-fake-device-for-media-stream','--use-file-for-fake-video-capture='+path.resolve(scratch+'pair.y4m'),'--no-first-run',...process.env.TEST_APP?[]:['.']]})
 const win=await app.firstWindow({timeout:12000})
 const errors=[]
 try {
@@ -35,6 +35,9 @@ try {
   },[x,y,color])
   await win.waitForFunction(()=>document.getElementById("trackerText").textContent==="2人を検出",null,{timeout:12000})
   await status('適用中')
+  await person(2)
+  await card('メガネ')
+  await person(1)
   await win.waitForTimeout(450)
   assert.equal(await win.locator('header .brand').count(),1)
   assert.equal(await win.locator('header .brand').evaluate(img=>img.complete && img.naturalWidth===128),true)
