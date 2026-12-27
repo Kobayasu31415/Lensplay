@@ -247,8 +247,8 @@ app.whenReady().then(async () => {
     title: 'Lensplay',
     width: Math.min(1390, area.width), height: Math.min(886, area.height),
     minWidth: Math.min(1040, area.width), minHeight: Math.min(660, area.height),
-    titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 18, y: 22 },
-    backgroundColor: '#111214', show: false,
+    titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 16, y: 19 },
+    backgroundColor: '#161719', show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       sandbox: true, contextIsolation: true, nodeIntegration: false,

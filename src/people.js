@@ -1,6 +1,4 @@
 const $=selector=>document.querySelector(selector)
-const colors=['#c2fa73','#abdeff','#ffb1d1','#ffd891']
-const tint=id=>colors[(id-1)%colors.length]
 
 // Temporary tracker IDs never enter a saved project. The filter library is
 // persistent, but a switch to a new video source starts a fresh set of people.
@@ -128,7 +126,6 @@ export class People {
         bubble.dataset.id=id
         this.overlay.append(bubble)
         for(const btn of [tab,bubble]){
-          btn.style.setProperty('--person',tint(id))
           btn.onclick=()=>this.pick(id)
         }
         entry={tab,text,bubble}

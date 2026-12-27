@@ -41,7 +41,7 @@ let live = saved?.live ?? true
 let edited, toastTimer, errorLine
 const cards=$('#cards')
 const renderer=new Renderer($('#preview'),feedback)
-const editor=makeEditor($('#editor'),changed,(line,col)=>$('#cursor').textContent='行 '+line+'　列 '+col,run)
+const editor=makeEditor($('#editor'),changed,run)
 const people=new People(items,selected.id,focusItem,toggleNone,toast)
 const camera=new Camera(renderer,{
   onFaces:(faces,tracks)=>people.update(faces,tracks),
@@ -144,7 +144,7 @@ function save() {
 function status(kind, text) {
   const el=$('#status')
   el.className=kind
-  el.replaceChildren(icon(kind==='error'?'alert':kind==='success'?'success':kind==='draft'?'edit':kind==='off'?'eyeOff':'pending'),text)
+  el.textContent=text
   if(kind!=='error') $('#error').hidden=true
 }
 function refresh() {

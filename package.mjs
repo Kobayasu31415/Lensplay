@@ -1,6 +1,6 @@
 import { packager } from '@electron/packager'
 import { execFileSync } from 'node:child_process'
-import { access, cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { access, cp, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import manifest from './package.json' with { type: 'json' }
 import electron from 'electron/package.json' with { type: 'json' }
@@ -51,6 +51,13 @@ try {
   }
   await cp(join(root,'ThirdPartyNotices.txt'),join(licenseDir,'ThirdPartyNotices.txt'))
   const info = JSON.parse(execFileSync('/usr/bin/plutil', ['-convert', 'json', '-o', '-', plist]))
+  // Give the Finder icon the product name rather than Electron's placeholder.
+  const resource=join(bundle,'Contents','Resources')
+  const iconName=productName+'.icns'
+  if(info.CFBundleIconFile !== iconName) {
+    await rename(join(resource,info.CFBundleIconFile),join(resource,iconName))
+    execFileSync('/usr/bin/plutil',['-replace','CFBundleIconFile','-string',iconName,plist])
+  }
   for (const key of ['NSMicrophoneUsageDescription', 'NSAudioCaptureUsageDescription',
     'NSBluetoothAlwaysUsageDescription', 'NSBluetoothPeripheralUsageDescription']) {
     if (Object.hasOwn(info, key)) execFileSync('/usr/bin/plutil', ['-remove', key, plist])
