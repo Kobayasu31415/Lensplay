@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; worker-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; form-action 'none'; base-uri 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lensplay</title>
+  <link rel="icon" href="/mark.svg">
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="/mark.svg" alt="">Lensplay</div>
+    <div class="spacer"></div>
+    <button id="skyLink" class="textButton"><i data-icon="link"></i>SkyDive</button>
+    <button id="help" class="textButton"><i data-icon="book"></i>使い方</button>
+    <button id="pin" class="iconButton" aria-label="常に手前に表示" title="常に手前に表示" aria-pressed="false"><i data-icon="pin"></i></button>
+    <div class="divider"></div>
+    <div class="cameraGroup">
+      <button id="cameraToggle"><i data-icon="video"></i><span>カメラを開始</span></button>
+      <button id="cameraList" aria-label="カメラを選択" title="カメラを選択" aria-expanded="false"><i data-icon="down"></i></button>
+      <div class="menu" id="cameraMenu" hidden></div>
+    </div>
+  </header>
+
+  <main>
+    <section class="studio">
+      <div id="stage" class="stage">
+        <canvas id="preview" width="1280" height="960" aria-label="フィルターのプレビュー"></canvas>
+        <div id="heads"></div>
+        <canvas id="points" hidden></canvas>
+        <div class="stageTop">
+          <div class="badge"><span class="dot"></span><span id="mode">デモ</span></div>
+          <div class="spacer"></div>
+          <span id="pointHint" hidden></span>
+          <button id="labels" class="glass" title="人物番号を表示・非表示" aria-label="人物番号を表示・非表示" aria-pressed="true"><i data-icon="labels"></i></button>
+          <button id="inspect" class="glass" title="顔のポイントを調べる" aria-label="顔のポイントを調べる" aria-pressed="false"><i data-icon="inspect"></i></button>
+          <button id="expand" class="glass" title="プレビューを拡大  ⌘⇧F" aria-label="プレビューを拡大"><i data-icon="expand"></i></button>
+        </div>
+        <div class="stageBottom">
+          <div class="readout"><i data-icon="face"></i><span id="trackerText">準備中</span></div>
+          <div class="stageActions">
+            <button id="mirror" class="glass" aria-label="左右反転" title="左右反転  ⌘⇧M" aria-pressed="false"><i data-icon="mirror"></i></button>
+            <button id="shutter" aria-label="写真を撮る" title="写真を撮る  ⌘⇧S"></button>
+            <button id="bypass" class="glass" aria-label="フィルターを非表示" title="フィルターを非表示  ⌘⇧B" aria-pressed="false"><i data-icon="eye"></i></button>
+          </div>
+          <div id="stats"></div>
+        </div>
+        <div id="cameraAlert" role="alert" hidden><span></span><button aria-label="閉じる"><i data-icon="close"></i></button></div>
+        <div id="flash"></div>
+      </div>
+      <div class="targetRow" role="group" aria-label="フィルターを適用する人物">
+        <span class="targetTitle">対象</span>
+        <button id="allPeople" title="全員を選んでからフィルターを指定"><i data-icon="group"></i>全員</button>
+        <div id="people"></div>
+        <span id="emptyPeople">顔を検出すると個別に選べます</span>
+        <div class="spacer"></div>
+        <button id="noFilter" title="選択中の対象のフィルターを外す"><i data-icon="off"></i>なし</button>
+      </div>
+      <section class="library">
+        <div class="sectionTitle">
+          <i data-icon="filters"></i><h2>フィルター</h2>
+          <div class="spacer"></div>
+          <button id="prev" class="iconButton" title="前のフィルター" aria-label="前のフィルター" hidden><i data-icon="left"></i></button>
+          <button id="next" class="iconButton" title="次のフィルター" aria-label="次のフィルター" hidden><i data-icon="right"></i></button>
+          <button id="add" title="新規フィルター  ⌘N"><i data-icon="plus"></i>新規作成</button>
+        </div>
+        <div id="cards" aria-label="フィルター一覧"></div>
+      </section>
+    </section>
+    <div id="splitter" role="separator" aria-orientation="vertical" title="ドラッグで幅を変更・ダブルクリックで戻す"></div>
+    <section class="panel">
+      <div class="panelHead">
+        <i data-icon="code"></i>
+        <button id="rename" title="フィルター名を変更"><strong id="filename"></strong><i data-icon="edit"></i></button>
+        <div class="spacer"></div>
+        <button id="api" class="textButton"><i data-icon="braces"></i>API ガイド</button>
+        <div class="menuAnchor">
+          <button id="more" class="iconButton" aria-expanded="false" title="コードの操作" aria-label="コードの操作"><i data-icon="more"></i></button>
+          <div id="fileMenu" class="menu" hidden>
+            <button data-action="copy"><i data-icon="copy"></i>コードをコピー</button>
+            <button data-action="duplicate"><i data-icon="duplicate"></i>フィルターを複製</button>
+            <button data-action="rename"><i data-icon="edit"></i>名前を変更</button>
+            <hr>
+            <button data-action="open"><i data-icon="open"></i>読み込む<span>⌘ O</span></button>
+            <button data-action="save"><i data-icon="save"></i>書き出す<span>⌘ S</span></button>
+            <hr>
+            <button data-action="restore"><i data-icon="reset"></i>初期コードに戻す</button>
+            <button data-action="delete" class="danger"><i data-icon="trash"></i>削除</button>
+          </div>
+        </div>
+      </div>
+      <div id="editor"></div>
+      <button id="error" hidden><i data-icon="alert"></i><span></span><i data-icon="up"></i></button>
+      <div class="statusbar">
+        <div id="status" aria-live="polite"></div><div class="spacer"></div>
+        <span id="cursor"></span><span class="lang">JavaScript</span>
+      </div>
+      <div class="panelFooter">
+        <button id="live" role="switch" aria-checked="true" title="入力が止まったら自動で実行"><div class="switch"></div>ライブ反映</button>
+        <div class="spacer"></div>
+        <button id="run" class="primary"><i data-icon="play"></i>実行<span class="key">⌘ ↵</span></button>
+      </div>
+    </section>
+  </main>
+  <div id="toast" role="status" hidden></div>
+  <dialog id="guide">
+    <div class="dialogHead">
+      <div class="tabs"><button data-page="help">使い方</button><button data-page="api">API ガイド</button><button data-page="sky">SkyDive 連携</button></div>
+      <button class="iconButton" data-dismiss aria-label="閉じる"><i data-icon="close"></i></button>
+    </div>
+    <div class="dialogBody"></div>
+  </dialog>
+  <dialog id="prompt">
+    <form>
+      <h2></h2><p></p>
+      <input maxlength="28" aria-label="フィルター名" autocomplete="off" spellcheck="false">
+      <div class="formButtons"><button type="button" class="textButton" data-dismiss>キャンセル</button><button type="submit" class="primary"></button></div>
+    </form>
+  </dialog>
+  <input type="file" accept=".txt,.js" id="picker" hidden>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

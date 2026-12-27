@@ -1,0 +1,82 @@
+import { _electron as electron } from 'playwright-core'
+import exe from 'electron'
+import path from 'node:path'
+import fs from 'node:fs'
+import assert from 'node:assert/strict'
+const scratch=(process.env.QA_DIR||'..')+'/'
+const profile=fs.mkdtempSync(path.resolve(scratch+'linktest-'))
+const app=await electron.launch({executablePath:process.env.TEST_APP||exe,args:['--user-data-dir='+profile,'--use-fake-device-for-media-stream','--no-first-run',...process.env.TEST_APP?[]:['.']]})
+const win=await app.firstWindow({timeout:9500})
+const errors=[]
+try{
+  win.setDefaultTimeout(4500)
+  win.on('pageerror',e=>{errors.push(e);console.error('ERROR',e)})
+  const click=id=>win.locator(id).click(),txt=id=>win.locator(id).innerText()
+  const status=async value=>win.waitForFunction(v=>document.getElementById('status').textContent===v,value)
+  const pixel=async hex=>win.waitForFunction(str=>Array.from(document.querySelector('#preview').getContext('2d').getImageData(1,1,1,1).data).slice(0,3).join(',')===str,hex)
+  await win.waitForFunction(()=>document.getElementById("trackerText").textContent==="2人を検出",null,{timeout:12000})
+  await click('#cameraList')
+  await win.getByText('デモ画像（1人）',{exact:true}).click()
+  await win.getByText('顔を検出',{exact:true}).waitFor()
+  await status('適用中')
+  await win.waitForTimeout(350)
+  await win.screenshot({path:scratch+'ui-new.png',scale:'css'})
+  await win.locator('.colorChip').nth(1).evaluate(el=>{el.value='#52daff';el.dispatchEvent(new Event('change'))})
+  await win.waitForTimeout(750)
+  assert.match(await txt('#editor'),/#52daff/)
+  console.log('color chip ok')
+  const dest=profile+'/edit.js'
+  const png=profile+'/demo.png'
+  await app.evaluate(({dialog},dir)=>{
+    dialog.showSaveDialog=async(win,opt)=>({canceled:false,filePath:dir+(opt.title.includes('連携')?'/edit.js':opt.title.includes('写真')?'/demo.png':'/code.js')})
+    dialog.showOpenDialog=async()=>({canceled:false,filePaths:[dir+'/code.js']})
+  },profile)
+  await click('#shutter')
+  await win.waitForTimeout(500)
+  assert.equal(fs.readFileSync(png).subarray(1,4).toString(),'PNG')
+  await win.keyboard.press('Meta+s')
+  await win.waitForTimeout(250)
+  assert.match(fs.readFileSync(profile+'/code.js','utf8'),/#52daff/)
+  console.log('export PNG+JS ok')
+  await click('#skyLink')
+  await win.screenshot({path:scratch+'sky-new.png',scale:'css'})
+  await click('#toggleLink')
+  await win.locator('#linkInfo.connected').waitFor()
+  assert.match(fs.readFileSync(dest,'utf8'),/#52daff/)
+  assert((await txt('#guide pre')).includes(dest))
+  await win.keyboard.press('Escape')
+  const red='ctx.fillStyle = "#ff0000"; ctx.fillRect(0,0,W,H)'
+  fs.writeFileSync(dest,red)
+  await pixel('255,0,0')
+  fs.writeFileSync(dest,'let a =')
+  await status('直前のコードを表示中')
+  await pixel('255,0,0')
+  fs.writeFileSync(dest+'.tmp',red.replace('#ff0000','#00ff00'))
+  fs.renameSync(dest+'.tmp',dest)
+  await pixel('0,255,0')
+  console.log('link atomic and recovery OK')
+  await win.keyboard.press('Meta+l')
+  await win.keyboard.insertText(red)
+  await pixel('255,0,0')
+  assert.equal(await txt('#skyLink'),'SkyDive')
+  fs.writeFileSync(dest,'throw Error()')
+  await win.waitForTimeout(700)
+  await status('適用中')
+  console.log('link auto stop OK')
+  await win.keyboard.press('Meta+o')
+  await status('未反映の変更')
+  assert.equal(await win.locator('#live').getAttribute('aria-checked'),'false')
+  await win.keyboard.press('Meta+Enter')
+  await status('適用中')
+  assert.match(await txt('#editor'),/#52daff/)
+  console.log('import ok')
+  await win.reload()
+  await status('適用中')
+  assert.match(await txt('#editor'),/#52daff/)
+  assert.deepEqual(errors,[])
+  console.log('persistence ok')
+} catch(e){
+  console.log(await win.locator('body').innerText().then(x=>x.slice(0,950)))
+  await win.screenshot({path:scratch+'linkfail.png',scale:'css'})
+  throw e
+}finally{await app.close()}

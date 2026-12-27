@@ -1,0 +1,16 @@
+# Local dependencies and generated builds
+node_modules/
+dist/
+packaged/
+*.app/
+*.dmg
+*.zip
+
+# Local environment and logs
+.DS_Store
+.env
+.env.*
+!.env.example
+*.log
+*.y4m
+coverage/
