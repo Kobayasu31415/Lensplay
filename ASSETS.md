@@ -14,7 +14,12 @@ Create one photorealistic landscape 3:2 photograph, for the offline demo frame o
 
 ## アプリアイコン
 
-顔の右側にメッシュが組み上がる瞬間を表したアイコンです。内蔵の画像生成ツールで作成した透過原稿を `desktop/mark.png` に収録しました。`node qa/icon.mjs` で macOS 用の `desktop/Lensplay.icns` とツールバー用の `public/icon.png` を出力します。生成時のプロンプトは次の通りです。
+笑顔に着けた猫のマスクが、左側から四角いピクセルで組み上がっていく瞬間を表したアイコンです。SVG の原稿を `desktop/icon/` に収録しています。
 
-Design ONE iconic sculptural object, large and centered, for a minimal, expertly art-directed native macOS app icon about applying a digital face filter in real time. Transparent background. No tile, no backdrop, no text. A SINGLE perfectly frontal, upright, near-symmetrical floating human FACE MASK. A beautiful, serene, youthful adult androgynous face with a short oval silhouette, flat-cut upper forehead, clean jawline, softly closed eyelids, simple straight nose and calm lips. Just a face from forehead to chin. No ears, absolutely no neck, hair, shoulders or back of skull. Think an ultra refined sculpted contemporary designer's white ceramic theatre mask, viewed straight on at eye level. The face occupies 80 percent of a square canvas, centered.
-The LEFT HALF of this SAME face is opaque warm porcelain white, softly sculpted smooth curved features and crisp directional softbox shadows, immediately recognizable as a natural face. The RIGHT HALF is being transformed by a live digital filter, partway through rendering, seamlessly aligned with the left half of the nose, lips and eyes. A precise narrow almost vertical luminous icy cyan scan line runs from the middle of the forehead to the center of the chin. On its right, rich ultramarine blue and light periwinkle triangular facets map the planes of that same face, a low-poly version of it. At the still unfinished rightmost edge of cheek and temple several blue triangles are missing so only a simple strong blue triangular wireframe remains, visibly wrapping the face, with 3 or 4 small separated blue triangular faces snapping into place at the outer edge. Sculptural and tangible. LARGE legible geometry, bold facets, no fine noise, no tiny greebles. Strong graphic silhouette readable at tiny app icon sizes. Restrained palette of porcelain white, cobalt blue and ice. Precise, playful, high-end industrial design, beautifully lit dimensional still. Avoid sci-fi clutter, starbursts, sparkles, decorative elements, robot details, dark hollow eye sockets, anatomical gore, skulls, cityscapes, text, frames, or mockups. Entire object in frame, 10% padding around it. Square composition 1:1 on transparent background.
+- `icon.svg`: 64px 以上とツールバー用
+- `icon-32.svg`: 32px 専用。目と口を大きくし、額の縞と人の耳を省いています
+- `icon-16.svg`: 16px 専用。1画素ずつ配置しています
+
+`node qa/icon.mjs` で macOS 用の `desktop/Lensplay.icns` とツールバー用の `public/icon.png` を出力します。
+
+`desktop/mark.png` は 1.2.0 の最初のアイコンに使った画像で、現在は使用していません。
