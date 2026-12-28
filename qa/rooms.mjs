@@ -110,6 +110,8 @@ try{
   await b.click('#switch-method')
   await b.fill('#newname','Test')
   await b.click('#add .primary')
+  await wait(b,'#draft:not([hidden])')
+  await b.click('#add .primary')
   await a.waitForFunction(()=>document.querySelector('#filename').textContent==='Test')
   const green='ctx.fillStyle="#18ee52"; ctx.fillRect(0,0,W,H)'
   await edit(a,green)

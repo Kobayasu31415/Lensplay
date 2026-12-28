@@ -92,17 +92,22 @@
         <textarea id="prompt" rows="3" maxlength="500" placeholder="例：まばたきすると、金色の星が両目からこぼれる"></textarea>
       </label>
       <p id="disclosure">説明文と生成コード、架空の人物に描画したテスト画像をOpenAIに送ります。通話の映像や音声は送りません。</p>
-      <div id="draft" hidden>
-        <canvas id="preview" aria-label="自分だけのプレビュー"></canvas>
-        <small id="preview-label"></small>
-        <details id="test-result">
-          <summary>判定に使った画像を見る</summary>
-          <img alt="左上が元画像、右上が正面、下段が傾きや表情の信号を変えた結果">
-          <small>左上が元画像です。ほかの3枚は顔の位置や傾き、表情の信号を変えたテストです。</small>
-        </details>
-      </div>
-      <p id="prompt-error" role="alert" hidden></p>
     </div>
+    <div id="draft" hidden>
+      <canvas id="preview" aria-label="自分だけのプレビュー"></canvas>
+      <small id="preview-label"></small>
+      <details id="test-result">
+        <summary>判定に使った画像を見る</summary>
+        <img alt="左上が元画像、右上が正面、下段が傾きや表情の信号を変えた結果">
+        <small>左上が元画像です。ほかの3枚は顔の位置や傾き、表情の信号を変えたテストです。</small>
+      </details>
+    </div>
+    <details id="source-edit" hidden>
+      <summary>コードを編集</summary>
+      <textarea id="source-code" maxlength="12000" aria-label="フィルターの下書き" spellcheck="false" autocorrect="off" autocapitalize="off"></textarea>
+      <small>手で編集したコードはこの端末で試せます。AIには送信しません。</small>
+    </details>
+    <p id="prompt-error" role="alert" hidden></p>
     <label id="name-field">フィルター名<input id="newname" maxlength="24" required autocomplete="off"></label>
     <p id="new-hint">新しく作成し、全員の映像に適用します。</p>
     <button id="create-filter" class="primary">作成して切り替える</button>
@@ -113,7 +118,7 @@
   <div class="row"><h2>遊び方</h2><div class="spacer"></div><button data-close aria-label="閉じる"><i data-icon="close"></i></button></div>
   <p>表示名を入力し、ルームを作成します。パスワードは空欄でも作成できます。右上の「招待」から招待文を共有しましょう。参加者は最大4人です。</p>
   <p>カメラとマイクは自分でオンにします。ブラウザとOSの許可画面が別のモニターに出ていないか確認してください。</p>
-  <p>「新規」で作りたい見た目を文章で説明し、「生成してプレビュー」を押します。テスト画像で見た目を確認し、必要なら一度修正します。自分だけのプレビューで確認後、「全員に適用」で共有できます。「コードで作る」も選べます。</p>
+  <p>「新規」で作りたい見た目を文章で説明し、「生成してプレビュー」を押します。テスト画像で見た目を確認し、必要なら2回まで修正します。自分だけのプレビューで確認後、「全員に適用」で共有できます。「コードを編集」で微調整したり、「コードで作る」で最初から書いたりできます。</p>
   <p>全員がフィルターを切り替え、コードを編集できます。「全員に適用」または ⌘ / Ctrl + Enter で上書きします。複製すると元のフィルターも残せます。同時に更新すると、最後の変更が優先されます。</p>
   <p>全員が退出すると共有内容は消えます。P2Pのため、接続相手にIPアドレスが伝わる場合があります。公開リレーとSTUNを接続に使い、通話は端末間で行います。ネットワークによっては接続できません。</p>
   <h2 id="reference">フィルター API</h2>
@@ -126,6 +131,16 @@ onFace("nose", () => {
   ctx.fill()
 })</pre>
   <p><code>onFace</code> は顔幅を100として、nose / eyes / forehead / mouth / chin や face.points[番号] に追従します。</p>
+  <h2>顔に追従するパーツ</h2>
+  <p><code>parts.</code> と入力すると候補が出ます。パーツは自動で顔に合わせるので、<code>onFace</code> の外で呼び出します。自作の図形だけでも、両方を組み合わせても使えます。</p>
+  <pre>if (!face) return
+parts.catEars({ inner: "#ffa0be" })
+parts.whiskers({ count: 3 })
+parts.catNose()
+parts.star({ anchor: "leftEye", y: -19,
+  scale: 0.8 + 0.15 * Math.sin(t * 3) })</pre>
+  <p>耳は catEars / bunnyEars（fur、inner）、顔は catNose / blush / whiskers（color）、メガネは glasses（frame、lens、round）、飾りは star / heart / sparkle / halo / crown（color）。色は #rrggbb、透けるレンズは #rrggbbaa で指定できます。</p>
+  <p>位置は x と y、倍率は scale、角度は angle（ラジアン）、透明度は opacity で調整できます。星・ハート・光は anchor で基準点を変えられます。</p>
   <p><code>ctx</code> はCanvas 2Dの基本描画、変形、パス、グラデーションに対応。<code>mesh("#74ffcc", 1, .7)</code> で顔メッシュ、<code>filter("grayscale(1)")</code> で色調を変更できます。</p>
   <p><code>W, H, t, state, faces, isFirst, topology</code> が使えます。顔の傾きは face.angle、笑顔は face.smile、口の開きは face.mouthOpen です。DOM、外部通信、映像のピクセル取得には対応していません。</p>
 </dialog>

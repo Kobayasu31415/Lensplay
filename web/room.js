@@ -3,8 +3,16 @@ import {presets} from '../src/presets.js'
 
 const relays=['wss://yabu.me','wss://relay.nostr.net','wss://relay.ditto.pub','wss://nostr-01.yakihonne.com','wss://relay.primal.net','wss://relay.nostr.com']
 const named=s=>typeof s==='string'&&s.length<=24&&s.trim().length>0
+const cat=`// 黒猫。パーツの色や動きは個別に変更できます
+if (!face) return
+
+parts.catEars({ twitch: 1 })
+parts.blush()
+parts.whiskers({ count: 3 })
+parts.catNose()`
+
 export const originals=[...presets,{id:'none',name:'なし',code:'// フィルターなし'}]
-  .map(({id,name,code})=>({id,name,code}))
+  .map(({id,name,code})=>({id,name,code:id==='cat'?cat:code}))
 export function validScene(value) {
   const list=value?.items
   return Array.isArray(list)&&list.length<=24&&list.length>=originals.length&&

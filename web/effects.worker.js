@@ -2,6 +2,7 @@ import { newQuickJSWASMModuleFromVariant, newVariant } from 'quickjs-emscripten-
 import variant from '@jitl/quickjs-wasmfile-release-sync'
 import wasmURL from '@jitl/quickjs-wasmfile-release-sync/wasm?url'
 import guest from './guest.js?raw'
+import parts from './parts.js?raw'
 
 async function install({ code, topology }) {
   const module = await newQuickJSWASMModuleFromVariant(newVariant(variant, {
@@ -28,12 +29,14 @@ async function install({ code, topology }) {
   let deadline=performance.now()+500
   vm.runtime.setInterruptHandler(()=>performance.now()>deadline)
   const init=unwrap(vm.evalCode(guest))
+  const helpers=unwrap(vm.evalCode(parts))
+  // A lexical parent keeps older filters that declare their own 'parts' valid.
   const paint=unwrap(vm.evalCode(
-    '(function(ctx,face,faces,W,H,t,state,mesh,topology,filter,onFace,isFirst,individual,Path2D){\n"use strict"\n'+code+'\n})'
+    '(parts=>function(ctx,face,faces,W,H,t,state,mesh,topology,filter,onFace,isFirst,individual,Path2D){\n"use strict"\n'+code+'\n})'
   ))
   const mesh=unwrap(vm.evalCode('('+JSON.stringify(topology)+')'))
-  const render=unwrap(vm.callFunction(init,vm.undefined,paint,mesh))
-  init.dispose(); paint.dispose(); mesh.dispose()
+  const render=unwrap(vm.callFunction(init,vm.undefined,paint,mesh,helpers))
+  helpers.dispose(); init.dispose(); paint.dispose(); mesh.dispose()
   return data=>{
     deadline=performance.now()+90
     const input=vm.newString(JSON.stringify(data))

@@ -15,7 +15,8 @@
     "test:web": "npm run build:web && node qa/rooms.mjs",
     "deploy:web": "npm run build:worker && cd web && npx --yes cf@1.4.0 deploy --prebuilt",
     "build:worker": "npm run build:web -- --mode cloudflare",
-    "test:worker": "npm run build:worker && node qa/generate.mjs"
+    "test:worker": "npm run build:worker && node qa/generate.mjs",
+    "test:parts": "node qa/parts.mjs"
   },
   "keywords": [],
   "author": "",

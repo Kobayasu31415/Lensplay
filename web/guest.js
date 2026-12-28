@@ -1,6 +1,6 @@
 // This file is loaded as text into QuickJS, never run in the browser realm.
 // It records a drawing command list. No native handles cross the VM boundary.
-(function install(paint, topology) {
+(function install(build, topology, makeParts) {
   let states = new Map()
   let commands, values, stack
   const put = (...args) => {
@@ -51,6 +51,7 @@
         fn(ctx)
         ctx.restore()
       }
+      const paint=build(makeParts(ctx,face,t,onFace,Path2D))
       paint(ctx,face,faces,W,H,t,state,mesh,topology,filter,onFace,i===0,false,Path2D)
       while(stack.length)ctx.restore()
     }

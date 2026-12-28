@@ -22,15 +22,17 @@ const colors = HighlightStyle.define([
 const faceKeys = 'id points center eyes leftEye rightEye nose mouth forehead chin width height eyeDistance angle yaw pitch expressions mouthOpen blinkLeft blinkRight smile mirrored'
 const props = {
   face: faceKeys,
+  parts: 'catEars catNose whiskers blush glasses bunnyEars star heart sparkle crown halo',
   ctx: 'fillStyle fillRect fillText strokeStyle lineWidth beginPath moveTo lineTo arc ellipse arcTo quadraticCurveTo bezierCurveTo closePath fill stroke save restore rotate translate scale transform drawImage getImageData putImageData globalAlpha globalCompositeOperation filter font textAlign shadowBlur shadowColor',
   topology: 'edges triangles oval lips innerLips leftEye rightEye leftBrow rightBrow leftIris rightIris',
 }
 function suggestions(context, room) {
-  const key = context.matchBefore(/(?:face|ctx|topology)\.\w*/)
+  const key = context.matchBefore(room?/(?:face|ctx|topology|parts)\.\w*/:/(?:face|ctx|topology)\.\w*/)
   const word = context.matchBefore(/\w*/)
   if (!key && (!word || (!context.explicit && word.text.length < 2))) return null
   const list = key ? props[key.text.split('.')[0]] : 'face faces isFirst individual ctx t W H state mesh topology filter camera onFace Math Path2D'
   const visible=room?list.split(' ').filter(name=>!['camera','getImageData','putImageData','drawImage'].includes(name)):list.split(' ')
+  if(room&&!key)visible.push('parts')
   return {from: key ? key.from + key.text.indexOf('.') + 1 : word.from, options: visible.map(label => ({label, type: key ? 'property' : 'variable'})) }
 }
 export function makeEditor(parent, onEdit, run, {room=false}={}) {
