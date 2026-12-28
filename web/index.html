@@ -53,8 +53,8 @@
     <label>ルームID<span class="field"><input id="room" readonly required maxlength="20" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX">
       <button type="button" id="regen" title="IDを再生成" aria-label="IDを再生成"><i data-icon="reset"></i></button></span>
     </label>
-    <label>パスワード<span class="field">
-      <input id="password" type="password" autocomplete="new-password" minlength="8" maxlength="64" required placeholder="8文字以上" spellcheck="false">
+    <label>パスワード（任意）<span class="field">
+      <input id="password" type="password" autocomplete="new-password" placeholder="設定されていなければ空欄" spellcheck="false">
       <button type="button" id="reveal" title="パスワードを表示" aria-label="パスワードを表示"><i data-icon="eye"></i></button>
     </span></label>
     <button type="submit" id="submit" class="primary"></button>
@@ -77,7 +77,7 @@
 </main>
 <dialog id="share">
   <div class="row"><h2>ルームに招待</h2><div class="spacer"></div><button data-close aria-label="閉じる"><i data-icon="close"></i></button></div>
-  <p>信頼できる相手にだけ共有してください。リンクにパスワードは含まれません。</p>
+  <p id="share-note"></p>
   <label>ルームID<output id="share-id"></output></label>
   <label>パスワード<output id="share-pass"></output></label>
   <div class="row"><button id="copy-link" class="outline"><i data-icon="link"></i>リンクのみ</button>
@@ -94,7 +94,7 @@
 </dialog>
 <dialog id="guide">
   <div class="row"><h2>遊び方</h2><div class="spacer"></div><button data-close aria-label="閉じる"><i data-icon="close"></i></button></div>
-  <p>表示名を入力し、ルームを作成します。右上の「招待」からリンクとパスワードを共有しましょう。参加者は最大4人です。</p>
+  <p>表示名を入力し、ルームを作成します。パスワードは空欄でも作成できます。右上の「招待」から招待文を共有しましょう。参加者は最大4人です。</p>
   <p>カメラとマイクは自分でオンにします。ブラウザとOSの許可画面が別のモニターに出ていないか確認してください。</p>
   <p>全員がフィルターを切り替え、コードを編集できます。「全員に適用」または ⌘ / Ctrl + Enter で上書きします。複製すると元のフィルターも残せます。同時に更新すると、最後の変更が優先されます。</p>
   <p>全員が退出すると共有内容は消えます。P2Pのため、接続相手にIPアドレスが伝わる場合があります。公開リレーとSTUNを接続に使い、通話は端末間で行います。ネットワークによっては接続できません。</p>

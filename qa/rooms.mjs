@@ -42,8 +42,11 @@ try{
   const a=await open('Mika')
   await a.locator('#nickname').blur()
   await shot(a,'lobby')
-  const id=await a.inputValue('#room'),pwd=await a.inputValue('#password')
-  assert.equal(pwd.length,14)
+  const id=await a.inputValue('#room'),pwd='a'
+  assert.equal((await a.inputValue('#password')).length,14)
+  await a.fill('#password','x'.repeat(96))
+  assert.equal((await a.inputValue('#password')).length,96)
+  await a.fill('#password',pwd)
   assert.match(id,/^[A-Z2-9]{4}(-[A-Z2-9]{4}){2}$/)
   await camera(a)
   await a.click('#mic')
@@ -62,7 +65,7 @@ try{
     await p.click('#submit')
     return p
   }
-  const bad=await join('Wrong',pwd+'9')
+  const bad=await join('Wrong','')
   const denied=wait(bad,'#info.problem').then(async()=>{
     assert.equal(await bad.isVisible('#panel'),false)
     await bad.close()

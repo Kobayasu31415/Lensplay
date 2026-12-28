@@ -27,20 +27,30 @@ try{
       const interval=setInterval(()=>stream.active?draw():clearInterval(interval),66)
       return stream
     }}})
+    // Simulate a frame arriving before the filter VM is ready.
+    const post=Worker.prototype.postMessage
+    Worker.prototype.postMessage=function(data,...args){
+      post.call(this,data,...args)
+      if(data?.type==='install')post.call(this,{type:'frame',faces:[],W:640,H:480,t:0})
+    }
     // Force the old bitmap transfer path to fail.
     window.createImageBitmap=async()=>{throw Error('ImageBitmap unavailable')}
     CanvasRenderingContext2D.prototype.reset=undefined
   },'data:image/png;base64,'+readFileSync('qa/fixtures/solo.png').toString('base64'))
   await desktop.goto(url)
   await desktop.fill('#nickname','Desktop')
-  const id=await desktop.inputValue('#room'),pw=await desktop.inputValue('#password')
+  const id=await desktop.inputValue('#room')
+  await desktop.fill('#password','')
   await desktop.click('#cam')
   await desktop.waitForSelector('#cam[aria-pressed=true]')
   await desktop.click('#submit')
   await desktop.waitForSelector('#panel')
+  await desktop.click('#invite')
+  assert.match(await desktop.textContent('#share-pass'),/空欄/)
+  await desktop.keyboard.press('Escape')
   await phone.goto(url+'#room='+id)
   await phone.fill('#nickname','Mobile')
-  await phone.fill('#password',pw)
+  assert.equal(await phone.inputValue('#password'),'')
   await phone.click('#cam')
   await phone.waitForSelector('#camera[data-faces="1"]')
   assert.equal(await phone.locator('#camera').evaluate(el=>el.width),640)

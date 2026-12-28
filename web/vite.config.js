@@ -14,7 +14,8 @@ export default defineConfig({
   root, base: './', publicDir: '../public',
   server: { host:'127.0.0.1', port:5174 },
   preview: { host:'127.0.0.1', port:4174, headers },
-  worker: { format:'es' },
+  // Keep QuickJS in one JS file. Split chunks can import the worker entry again.
+  worker: { format:'es', rolldownOptions:{output:{codeSplitting:false}} },
   build: { outDir, emptyOutDir:true, target:'es2023' },
   plugins: [{
     name:'rooms-assets', apply:'build',

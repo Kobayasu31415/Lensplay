@@ -43,7 +43,7 @@ class Effect {
     this.worker.onerror=e=>this.fail(e.message||'描画を開始できませんでした')
     this.worker.onmessageerror=()=>this.fail('描画データを受け取れませんでした')
     this.timer=setTimeout(()=>this.fail('描画の準備に時間がかかっています'),12000)
-    this.worker.postMessage({code,topology})
+    this.worker.postMessage({type:'install',code,topology})
   }
   submit(source,faces,version) {
     if(this.busy||this.done)return
@@ -54,7 +54,7 @@ class Effect {
     clearTimeout(this.timer)
     this.timer=setTimeout(()=>this.fail('描画時間を超えました'),1800)
     try {
-      this.worker.postMessage({faces,W,H,t:performance.now()/1000})
+      this.worker.postMessage({type:'frame',faces,W,H,t:performance.now()/1000})
     } catch(e){this.fail(e.message)}
   }
   fail(message) {

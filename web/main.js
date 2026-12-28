@@ -29,7 +29,7 @@ function notice(text) {
 }
 function guidance(text='') {
   $('#info').classList.toggle('problem',!!text)
-  $('#info').textContent=text||(creating?'最大4人。IDとパスワードは自動生成されます。':'招待されたIDとパスワードを入力してください。')
+  $('#info').textContent=text||(creating?'最大4人。パスワードを消すとIDだけで参加できます。':'招待されたIDと、設定されている場合はパスワードを入力してください。')
 }
 function conceal(hidden) {
   $('#password').type=hidden?'password':'text'
@@ -172,7 +172,6 @@ $('#lobby').onsubmit=e=>{
   const id=clean($('#room').value),name=$('#nickname').value.trim(),password=$('#password').value
   if(!name)return guidance('表示名を入力してください')
   if(!valid(id))return guidance('12文字のルームIDを確認してください')
-  if(password.trim().length<8)return guidance('パスワードは8文字以上で設定してください')
   if(!window.isSecureContext||!window.RTCPeerConnection)return guidance('HTTPS または localhost で開いてください')
   sessionStorage.setItem('lp-name',name)
   pending(true)
@@ -307,8 +306,11 @@ $('#api').onclick=()=>{$('#guide').showModal();$('#reference').scrollIntoView()}
 for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest('dialog').close()
 $('#invite').onclick=()=>{
   $('#share-id').textContent=format(details.id)
-  $('#share-pass').textContent=details.password
-  $('#copied').textContent=isLocal?'ローカル版です。別の端末では同じWeb版をHTTPSで開き、IDとパスワードを入力します。':''
+  $('#share-pass').textContent=details.password||'なし（空欄で参加）'
+  $('#share-note').textContent=details.password
+    ?'リンクにパスワードは含まれません。信頼できる相手にだけ共有してください。'
+    :'IDを知っている人は誰でも参加できます。信頼できる相手にだけ共有してください。'
+  $('#copied').textContent=isLocal?'ローカル版です。別の端末では同じWeb版をHTTPSで開き、招待文に沿って参加してください。':''
   $('#copybox').hidden=true
   $('#share').showModal()
 }
@@ -316,7 +318,8 @@ const isLocal=['localhost','127.0.0.1','[::1]'].includes(location.hostname)
 async function copy(full) {
   const url=new URL(location.pathname,location.origin)
   url.hash='room='+format(details.id)
-  const text=full?'Lensplay に参加しよう\n'+url+'\nルームID  '+format(details.id)+'\nパスワード  '+details.password:String(url)
+  const pass=details.password?'パスワード  '+details.password:'パスワードは空欄のまま参加してください'
+  const text=full?'Lensplay に参加しよう\n'+url+'\nルームID  '+format(details.id)+'\n'+pass:String(url)
   try {
     await navigator.clipboard.writeText(text)
     $('#copied').textContent=full?'招待文をコピーしました':'リンクをコピーしました'
