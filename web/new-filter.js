@@ -1,3 +1,4 @@
+import {directFilter,viewNames} from './director.js'
 import {checkedFilter} from './check-filter.js'
 
 const template=`// パーツと自分の絵を重ねる例
@@ -19,12 +20,23 @@ export function newFilterDialog(publish) {
   const method=$('#switch-method'),error=$('#prompt-error')
   let studio,manual,copy,controller,ready,generated
 
+  let careful=false
+  function chooseMode(value){
+    careful=value
+    $('#quick').setAttribute('aria-pressed',String(!value))
+    $('#careful').setAttribute('aria-pressed',String(value))
+    $('#quality-note').textContent=value?'GPT-5.4 が2案を描いて比較します。数分かかることがあります。':'GPT-5.4 mini で1案をすばやく作ります。'
+  }
+  $('#quick').onclick=()=>chooseMode(false)
+  $('#careful').onclick=()=>chooseMode(true)
   function reset() {
     controller?.abort()
     controller=null
     ready=false
     error.hidden=true
     $('#preview').width=0
+    $('#inspection').hidden=true
+    $('#inspection img').removeAttribute('src')
     $('#test-result').open=false
     $('#test-result img').removeAttribute('src')
   }
@@ -32,6 +44,8 @@ export function newFilterDialog(publish) {
     const waiting=controller&&!ready
     const writing=!manual&&!generated
     $('#describe').hidden=manual
+    $('#quality').hidden=$('#quality-note').hidden=!!generated
+    $('#careful').disabled=$('#quick').disabled=!!waiting
     $('#disclosure').hidden=!!generated
     $('#draft').hidden=!ready
     $('#test-result').hidden=!generated
@@ -84,12 +98,18 @@ export function newFilterDialog(publish) {
     source.blur()
     try {
       if(!manual){
-        const result=await checkedFilter(prompt.value.trim(),signal,text=>{submit.textContent=text})
+        const generate=careful?directFilter:checkedFilter
+        const result=await generate(prompt.value.trim(),signal,text=>{submit.textContent=text})
         if(signal.aborted)return
         generated=result
         source.value=result.code
         name.value=result.name
         $('#test-result img').src=result.sheet
+        if(result.detail){
+          $('#inspection').hidden=false
+          $('#inspection img').src=result.detail
+          $('#inspection small').textContent=viewNames[result.view]+(['blink','motion','mouth','smile'].includes(result.view)?'のテスト（左上から順に6コマ）':'')
+        }
       }
       await studio.preview(source.value,$('#preview'),$('#preview-label'),signal,showError)
       if(signal.aborted)return
@@ -103,6 +123,7 @@ export function newFilterDialog(publish) {
   }
   return (input,title,duplicate)=>{
     reset()
+    chooseMode(false)
     studio=input
     generated=null
     copy=duplicate!==undefined

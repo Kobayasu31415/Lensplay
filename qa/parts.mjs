@@ -66,4 +66,29 @@ try {
   await assert.rejects(run(cat,{code:custom},{code:cat}))
   assert.equal(seen.length,2)
   console.log('Earlier usable result preserved, failures repaired twice, unapproved and duplicate drafts stopped')
+  const moving='if(!face)return; if(face.blinkLeft&&!state.start)state.start=t; const age=t-state.start; if(age>=0&&age<.8)ctx.fillRect(face.eyes.x,face.eyes.y+age*240,30,30)'
+  const stuck=moving.replace('age*240','age*0')
+  const actions=[]
+  await page.route('**/api/filter/studio',async route=>{
+    const {step,items,view,slot,round}=route.request().postDataJSON()
+    actions.push({step,items,view})
+    const json=step==='plan'?{a:'left',b:'right',criteria:'fall',view:'blink'}:
+      step==='draw'?{name:slot,code:slot==='a'?stuck:moving}:[
+        {action:'inspect',pick:'b',view:'eyes'},
+        {action:'revise',pick:'b',code:custom,view:'blink'},
+        {action:'approve',pick:'a'}
+      ][round]
+    await route.fulfill({json})
+  })
+  const answer=await page.evaluate(async()=>{
+    const {directFilter}=await import('/director.js')
+    return directFilter('test',new AbortController().signal,()=>{})
+  })
+  const [a,b]=actions[3].items
+  assert(a.image&&a.image===b.image)
+  assert(a.detail&&b.detail&&a.detail!==b.detail)
+  assert.equal(answer.code,moving)
+  assert.equal(answer.detail===b.detail,true)
+  assert.deepEqual(actions.slice(3).map(m=>m.view),['blink','eyes','blink'])
+  console.log('Studio distinguished moving vs stuck at identical pose renders and compared edits')
 }finally{await browser.close();await server.close()}

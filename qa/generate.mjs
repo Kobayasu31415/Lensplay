@@ -16,6 +16,18 @@ const options={
   outboundService:async request=>{
     const body=await request.json()
     calls.push({url:request.url,auth:request.headers.get('Authorization'),body})
+    const studio=body.text.format.name
+    if(studio.startsWith('studio_')){
+      assert.equal(body.model,'gpt-5.4')
+      assert(!JSON.stringify(body).includes('never send'))
+      const output={
+        studio_plan:{criteria:'triggers once',view:'blink',a:'first',b:'second'},
+        studio_draw:sample,
+        studio_compare:{action:'approve',pick:'a',usable:true,evidence:'ok'}
+      }[studio]
+      return Response.json({status:'completed',usage:{input_tokens:1400,input_tokens_details:{cached_tokens:100},output_tokens:90},
+        output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({...output,privateData:key})}]}]})
+    }
     if(Array.isArray(body.input)){
       const {brief}=JSON.parse(body.input[0].content[0].text)
       return Response.json({status:'completed',usage:{input_tokens:1400,input_tokens_details:{cached_tokens:100},output_tokens:90},
@@ -32,7 +44,7 @@ const options={
 }
 const server=new Miniflare(convertV4MiniflareOptions(options))
 async function send(prompt,expected,from=origin,check) {
-  const res=await server.dispatchFetch(origin+'/api/filter'+(check?'/review':''),{
+  const res=await server.dispatchFetch(origin+'/api/filter'+(check?.step?'/studio':check?'/review':''),{
     method:'POST',headers:{Origin:from,'Content-Type':'application/json'},
     body:JSON.stringify({prompt,...check,room:'never send',model:'ignored'})
   })
@@ -63,8 +75,8 @@ try {
   await send('broken',422)
   assert.deepEqual(await send('黒猫の耳',200),sample)
   assert.match(calls.at(-1).body.instructions,/parts\.catEars/)
-  await send('test',200)
   assert.match(calls.at(-1).body.instructions,/custom JS/)
+  assert.equal((await send('test',200,origin,{step:'plan'})).view,'blink')
   await send('test',429)
   assert.equal(calls.length,5)
   const failed={code:'return',final:false,failure:'No visible changes'}
@@ -90,6 +102,18 @@ try {
   assert.deepEqual(await send('previous',200,origin,{...sheet,previous:image,round:1}),{usePrevious:true})
   assert.equal(calls.at(-1).body.input[0].content.length,3)
   assert.deepEqual(await send('previous',200,origin,{...sheet,previous:image,round:2,final:true}),{usePrevious:true})
+  await send('test',429,origin,{step:'plan'})
+  const criteria='triggers once'
+  assert.deepEqual(await send('test',200,origin,{step:'draw',criteria,direction:'first',slot:'a'}),sample)
+  const item={code:sample.code,metrics:[],image,detail:image}
+  const compare={step:'compare',criteria,round:0,view:'blink',items:[item,item]}
+  await send('test',400,origin,{...compare,round:4})
+  await send('test',400,origin,{...compare,items:[{...item,detail:'https://example.org'}]})
+  await send('test',400,origin,{...compare,view:'unknown'})
+  assert.equal((await send('test',200,origin,compare)).action,'approve')
+  assert.equal(calls.at(-1).body.input[0].content.filter(v=>v.type==='input_image').length,4)
+  await send('test',422,origin,{...compare,items:[failed]})
+  console.log('Studio tools, images, model, shared rate limit and invalid approvals OK')
   console.log('Vision input, failed renders, repairs, final approval and usage reporting OK')
   console.log('Worker validation, response sanitization and five requests per minute OK')
 }finally{await server.dispose()}

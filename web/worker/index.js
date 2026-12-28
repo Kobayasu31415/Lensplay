@@ -1,3 +1,4 @@
+import {studioTask} from './studio.js'
 const runtime=`Lensplay runs editable JavaScript once per face per frame in an isolated Canvas2D environment. The camera is already drawn. Use if (!face) return before accessing landmarks. Do not iterate faces. W,H are pixels, t is seconds, state persists per face, isFirst guards full-screen effects. face has width,height,eyeDistance,angle(radians), smile,mouthOpen,blinkLeft,blinkRight (0-1), and pixel points eyes (midpoint), leftEye,rightEye,center,nose,mouth,forehead,chin,points[0..477].
 Write top-level statements like if (!face) return; parts.catEars(); directly in code. NEVER wrap the script in a function or arrow. Use only the listed parts; draw anything else yourself. For curved silhouettes use closed contours with joined Bézier curves, tapered tips and distinct inner and outer edges, not a thick stroked arc or opaque cover-up.
 Plan orientation in screen coordinates: +x right, +y down. Specify the tips and which side has empty space. A right-opening shape (C, crescent) has tips on the RIGHT and its belly on the LEFT. Put two tips at (5,-12),(5,12) and connect them with two filled cubic Béziers bending LEFT by different amounts (negative control x). Mirror x for left-opening. An arc from -1.25 to 1.25 bows to the right and opens LEFT. Check signs before returning code.
@@ -99,27 +100,33 @@ export default {fetch:respond}
 async function respond(request,env) {
   const url=new URL(request.url)
   const review=url.pathname==='/api/filter/review'
-  if(!review&&url.pathname!=='/api/filter')return new Response(null,{status:404})
+  const studio=url.pathname==='/api/filter/studio'
+  if(!studio&&!review&&url.pathname!=='/api/filter')return new Response(null,{status:404})
   if(request.method!=='POST')return error(405,'POSTのみ利用できます')
   if(request.headers.get('Origin')!==url.origin)return error(403,'アプリから生成してください')
   if(request.headers.get('Content-Type')?.split(';')[0]!=='application/json')return error(415,'送信形式を確認してください')
-  const body=await readBody(request,review?970000:4096).catch(()=>null)
+  const body=await readBody(request,studio?1900000:review?970000:4096).catch(()=>null)
   const prompt=typeof body?.prompt==='string'?body.prompt.trim():''
   if(!prompt||prompt.length>500)return error(400,'作りたいフィルターを500文字以内で入力してください')
   if(!env.OPENAI_API_KEY)return error(503,'フィルター生成は準備中です。コードからは作成できます。')
   let task={instructions:runtime+'\n'+design,input:prompt,text:{format:generation},max_output_tokens:3100}
-  if(review) {
+  let stage
+  if(studio){
+    try {stage=studioTask(prompt,body,{schema,runtime,validSheet,modelCode})} catch {stage=null}
+    if(!stage)return error(400,'制作指示またはテスト画像を確認できません')
+    task=stage.request
+  }else if(review) {
     try {task=reviewRequest(prompt,body)} catch {task=null}
     if(!task)return error(400,'テスト画像または描画結果を確認できません')
   }
   try {
     // Give each of the bounded phases its own per-IP allowance, so a repair
     // does not consume the next generation's slot.
-    const phase=review?(body.final?'verify':body.round===1?'refine':'review'):'create'
+    const phase=studio?stage.phase:review?(body.final?'verify':body.round===1?'refine':'review'):'create'
     const key=phase+':'+(request.headers.get('CF-Connecting-IP')||'local')
     if(!(await env.PROMPT_RATE.limit({key})).success)return error(429,'少し待ってからもう一度生成してください')
     const response=await fetch('https://api.openai.com/v1/responses',{
-      method:'POST',redirect:'manual',signal:AbortSignal.timeout(50000),
+      method:'POST',redirect:'manual',signal:AbortSignal.timeout(studio?135000:50000),
       headers:{Authorization:'Bearer '+env.OPENAI_API_KEY,'Content-Type':'application/json'},
       body:JSON.stringify({model:'gpt-5.4-mini',store:false,...task})
     })
@@ -127,6 +134,11 @@ async function respond(request,env) {
     const {status,output,usage}=await response.json()
     const text=output?.find(item=>item.type==='message')?.content?.find(part=>part.type==='output_text')?.text
     if(status!=='completed'||!text)return error(422,'説明を変えてもう一度生成してください',usage)
+    if(studio){
+      let result
+      try {result=stage.decode(JSON.parse(text))} catch {result=null}
+      return result?reply(200,result,usage):error(422,'制作結果を読み取れませんでした',usage)
+    }
     const {name,code:raw,verdict,evidence}=JSON.parse(text)
     const code=modelCode(raw)
     if(review) {

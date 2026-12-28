@@ -1,3 +1,4 @@
+import {inspect} from './inspect.js'
 import {topology} from '../src/tracking.js'
 import {Effect,W,H,buffer} from './effect.js'
 import {fixture,loadPortrait} from './test-face.js'
@@ -31,7 +32,7 @@ function difference(before,after,face) {
 
 // No Studio, camera, room, or live preview references enter this renderer.
 // Only the dedicated fixture sheet is ever encoded for the vision request.
-export async function renderCheck(code,signal) {
+export async function renderCheck(code,signal,view) {
   const photo=await loadPortrait()
   signal.throwIfAborted()
   const input=buffer(),output=buffer()
@@ -67,6 +68,12 @@ export async function renderCheck(code,signal) {
       grid.drawImage(output,i===1?0:448,i===0?0:336,448,336)
     }
     await draw([],3)
+    if(view){
+      const test=fixture(W,H,poses[0])
+      test.draw(src,photo)
+      const detail=await inspect(view,{draw,output,face:test.face,signal})
+      return {image:sheet.toDataURL('image/jpeg',.91),metrics,detail}
+    }
     if(Math.max(...changes)<16)return {failure:'No visible effect in neutral, blink, or smile/open-mouth tests.'}
     return {image:sheet.toDataURL('image/jpeg',.91),changes,metrics}
   } catch(e) {
@@ -78,10 +85,10 @@ export async function renderCheck(code,signal) {
   }
 }
 
-async function request(path,body,signal) {
+export async function request(path,body,signal) {
   const response=await fetch('./api/filter'+path,{
     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),
-    signal:AbortSignal.any([signal,AbortSignal.timeout(60000)])
+    signal:AbortSignal.any([signal,AbortSignal.timeout(path==='/studio'?150000:60000)])
   })
   if(!response.headers.get('content-type')?.includes('application/json'))throw Error('この環境では文章からの生成は利用できません')
   const result=await response.json()

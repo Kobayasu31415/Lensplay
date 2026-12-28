@@ -114,7 +114,7 @@ try{
     assert(r.changes.every(n=>n>0))
   }
   assert.match(reviews[1].code,/ff0000/)
-  assert.equal(await phone.locator('#test-result img').getAttribute('src')===reviews[1].image,true)
+  assert.equal(await phone.locator('#test-result > img').getAttribute('src')===reviews[1].image,true)
   assert.equal(await phone.evaluate(()=>document.querySelector('#camera').getContext('2d').getImageData(5,5,1,1).data[1]),255)
   assert.notEqual(await desktop.textContent('#filename'),'赤い窓')
   await phone.click('#source-edit summary')
