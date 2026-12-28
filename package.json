@@ -8,7 +8,11 @@
     "build": "vite build",
     "start": "npm run build && electron .",
     "package": "npm run build && node package.mjs",
-    "test": "npm run build && node qa/run.mjs"
+    "test": "npm run build && node qa/run.mjs",
+    "web": "vite --config web/vite.config.js",
+    "build:web": "vite build --config web/vite.config.js",
+    "preview:web": "vite preview --config web/vite.config.js",
+    "test:web": "npm run build:web && node qa/rooms.mjs"
   },
   "keywords": [],
   "author": "",
@@ -21,9 +25,12 @@
     "@codemirror/search": "^6.7.3",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.5",
+    "@jitl/quickjs-wasmfile-release-sync": "^0.32.0",
     "@lezer/highlight": "^1.2.5",
     "@mediapipe/tasks-vision": "^1.5.0",
-    "lucide": "^1.96.0"
+    "lucide": "^1.96.0",
+    "quickjs-emscripten-core": "^0.32.0",
+    "trystero": "^0.27.0"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",

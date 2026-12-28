@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#141516">
+  <meta name="referrer" content="no-referrer">
+  <title>Lensplay ｜ ビデオ通話</title>
+  <link rel="icon" href="./icon.png">
+</head>
+<body>
+<header>
+  <img src="./icon.png" width="44" height="44" alt="Lensplay">
+  <span id="room-id" hidden></span><span id="count" hidden></span>
+  <div class="spacer"></div>
+  <button id="invite" class="outline" hidden><i data-icon="link"></i>招待</button>
+  <button id="help" title="使い方" aria-label="使い方"><i data-icon="help"></i></button>
+</header>
+<main>
+  <section class="studio">
+    <div id="grid" data-count="1">
+      <div id="mine" class="tile">
+        <div class="avatar"><div class="mascot"></div></div>
+        <canvas id="camera" hidden aria-label="自分の映像"></canvas>
+        <span class="tag" id="local-tag">プレビュー</span>
+        <span id="effect" hidden></span>
+        <div class="focus" aria-hidden="true"><b></b><b></b><b></b><b></b></div>
+      </div>
+    </div>
+    <div class="controls">
+      <button id="mic"></button><button id="cam"></button>
+      <button id="hangup" hidden aria-label="退出" title="退出"></button>
+      <button id="unmute" hidden>音声を再生</button>
+    </div>
+    <p id="privacy">カメラとマイクはオフです</p>
+    <div id="strip" hidden>
+      <div id="choices"></div>
+      <button id="new"><i data-icon="plus"></i>新規</button>
+    </div>
+  </section>
+  <form id="lobby">
+    <nav>
+      <button type="button" id="create" aria-pressed="true">ルームを作成</button>
+      <button type="button" id="join" aria-pressed="false">参加する</button>
+    </nav>
+    <label>表示名<input id="nickname" required maxlength="24" autocomplete="nickname" placeholder="ニックネーム"></label>
+    <label>ルームID<span class="field"><input id="room" readonly required maxlength="20" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX">
+      <button type="button" id="regen" title="IDを再生成" aria-label="IDを再生成"><i data-icon="reset"></i></button></span>
+    </label>
+    <label>パスワード<span class="field">
+      <input id="password" type="password" autocomplete="new-password" minlength="8" maxlength="64" required placeholder="8文字以上" spellcheck="false">
+      <button type="button" id="reveal" title="パスワードを表示" aria-label="パスワードを表示"><i data-icon="eye"></i></button>
+    </span></label>
+    <button type="submit" id="submit" class="primary"></button>
+    <button type="button" id="cancel" hidden>接続をキャンセル</button>
+    <p id="info" role="status"></p>
+  </form>
+  <section id="panel" hidden>
+    <div class="row title"><strong id="filename"></strong><div class="spacer"></div>
+      <button id="duplicate" title="編集内容を新規フィルターとして保存" aria-label="複製"><i data-icon="duplicate"></i></button>
+      <button id="reset" title="変更を破棄して共有コードに戻す" aria-label="編集を取り消す"><i data-icon="reset"></i></button>
+      <button id="api"><i data-icon="book"></i>API</button>
+    </div>
+    <div id="editor"></div>
+    <div id="issue" hidden role="alert"></div>
+    <div class="row bottom">
+      <span id="status" role="status"></span><div class="spacer"></div>
+      <button id="run" class="primary" title="⌘ Enter / Ctrl Enter"><i data-icon="play"></i>全員に適用</button>
+    </div>
+  </section>
+</main>
+<dialog id="share">
+  <div class="row"><h2>ルームに招待</h2><div class="spacer"></div><button data-close aria-label="閉じる"><i data-icon="close"></i></button></div>
+  <p>信頼できる相手にだけ共有してください。リンクにパスワードは含まれません。</p>
+  <label>ルームID<output id="share-id"></output></label>
+  <label>パスワード<output id="share-pass"></output></label>
+  <div class="row"><button id="copy-link" class="outline"><i data-icon="link"></i>リンクのみ</button>
+  <button id="copy" class="primary"><i data-icon="copy"></i>招待文をコピー</button></div>
+  <textarea readonly id="copybox" hidden aria-label="招待文"></textarea>
+  <p id="copied" role="status"></p>
+</dialog>
+<dialog id="add">
+  <form><div class="row"><h2>新規フィルター</h2><div class="spacer"></div><button type="button" data-close aria-label="閉じる"><i data-icon="close"></i></button></div>
+    <label>フィルター名<input id="newname" maxlength="24" required autocomplete="off"></label>
+    <p>新しく作成し、全員の映像に適用します。</p>
+    <button class="primary">作成して切り替える</button>
+  </form>
+</dialog>
+<dialog id="guide">
+  <div class="row"><h2>遊び方</h2><div class="spacer"></div><button data-close aria-label="閉じる"><i data-icon="close"></i></button></div>
+  <p>表示名を入力し、ルームを作成します。右上の「招待」からリンクとパスワードを共有しましょう。参加者は最大4人です。</p>
+  <p>カメラとマイクは自分でオンにします。ブラウザとOSの許可画面が別のモニターに出ていないか確認してください。</p>
+  <p>全員がフィルターを切り替え、コードを編集できます。「全員に適用」または ⌘ / Ctrl + Enter で上書きします。複製すると元のフィルターも残せます。同時に更新すると、最後の変更が優先されます。</p>
+  <p>全員が退出すると共有内容は消えます。P2Pのため、接続相手にIPアドレスが伝わる場合があります。公開リレーとSTUNを接続に使い、通話は端末間で行います。ネットワークによっては接続できません。</p>
+  <h2 id="reference">フィルター API</h2>
+  <p>各自の画面で、顔ごとに毎フレーム JavaScript を実行します。顔がないときは face が null になります。</p>
+  <pre>if (!face) return
+onFace("nose", () => {
+  ctx.fillStyle = "#ff623e"
+  ctx.beginPath()
+  ctx.arc(0, 0, 7 + Math.sin(t), 0, 7)
+  ctx.fill()
+})</pre>
+  <p><code>onFace</code> は顔幅を100として、nose / eyes / forehead / mouth / chin や face.points[番号] に追従します。</p>
+  <p><code>ctx</code> はCanvas 2Dの基本描画、変形、パス、グラデーションに対応。<code>mesh("#74ffcc", 1, .7)</code> で顔メッシュ、<code>filter("grayscale(1)")</code> で色調を変更できます。</p>
+  <p><code>W, H, t, state, faces, isFirst, topology</code> が使えます。顔の傾きは face.angle、笑顔は face.smile、口の開きは face.mouthOpen です。DOM、外部通信、映像のピクセル取得には対応していません。</p>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

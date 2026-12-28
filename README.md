@@ -1,4 +1,12 @@
-# Lensplay 1.2
+# Lensplay Web
+
+このブランチには、招待制のP2Pビデオ通話と、参加者全員で書き換えられる顔フィルターを追加しています。
+
+**[Web版の使い方と配信方法](web/README.md)** · `npm ci` → `npm run web`
+
+---
+
+## Lensplay 1.2（Mac版）
 
 Apple Silicon 搭載 Mac で動く、最大4人の顔を同時に追いかけるフィルターを JavaScript で作るカメラです。Mac アプリはモデルと実行環境を同梱し、ネットワーク接続なしで使えます。Photo Booth とは別のアプリです。
 

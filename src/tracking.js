@@ -68,9 +68,9 @@ export function makeFace(landmarks, width, height, mirrored = false, expressions
 
 export async function createTracker() {
   // Explicit fileset keeps MediaPipe offline, including the WASM bootstrap.
-  const files = await FilesetResolver.forVisionTasks('/wasm')
+  const files = await FilesetResolver.forVisionTasks(new URL('./wasm', document.baseURI).href)
   const open = delegate => FaceLandmarker.createFromOptions(files, {
-    baseOptions: { modelAssetPath: '/models/face_landmarker.task', delegate },
+    baseOptions: { modelAssetPath: new URL('./models/face_landmarker.task', document.baseURI).href, delegate },
     runningMode: 'VIDEO',
     numFaces: MAX_FACES,
     outputFaceBlendshapes: true,

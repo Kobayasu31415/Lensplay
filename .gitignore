@@ -14,3 +14,4 @@ packaged/
 *.log
 *.y4m
 coverage/
+dist-web/

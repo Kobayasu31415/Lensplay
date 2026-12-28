@@ -25,21 +25,22 @@ const props = {
   ctx: 'fillStyle fillRect fillText strokeStyle lineWidth beginPath moveTo lineTo arc ellipse arcTo quadraticCurveTo bezierCurveTo closePath fill stroke save restore rotate translate scale transform drawImage getImageData putImageData globalAlpha globalCompositeOperation filter font textAlign shadowBlur shadowColor',
   topology: 'edges triangles oval lips innerLips leftEye rightEye leftBrow rightBrow leftIris rightIris',
 }
-function suggestions(context) {
+function suggestions(context, room) {
   const key = context.matchBefore(/(?:face|ctx|topology)\.\w*/)
   const word = context.matchBefore(/\w*/)
   if (!key && (!word || (!context.explicit && word.text.length < 2))) return null
   const list = key ? props[key.text.split('.')[0]] : 'face faces isFirst individual ctx t W H state mesh topology filter camera onFace Math Path2D'
-  return {from: key ? key.from + key.text.indexOf('.') + 1 : word.from, options: list.split(' ').map(label => ({label, type: key ? 'property' : 'variable'})) }
+  const visible=room?list.split(' ').filter(name=>!['camera','getImageData','putImageData','drawImage'].includes(name)):list.split(' ')
+  return {from: key ? key.from + key.text.indexOf('.') + 1 : word.from, options: visible.map(label => ({label, type: key ? 'property' : 'variable'})) }
 }
-export function makeEditor(parent, onEdit, run) {
+export function makeEditor(parent, onEdit, run, {room=false}={}) {
   const extensions = [
     EditorView.contentAttributes.of({'aria-label':'フィルターコード', 'aria-multiline':'true', spellcheck:'false'}),
     swatches, lineNumbers(), history(), drawSelection(), highlightActiveLine(), highlightActiveLineGutter(),
     highlightSpecialChars(), indentOnInput(), bracketMatching(), closeBrackets(), javascript(),
     syntaxHighlighting(colors), highlightSelectionMatches(), EditorView.lineWrapping,
     EditorView.theme({}, {dark:true}),
-    autocompletion({override:[suggestions]}),
+    autocompletion({override:[context=>suggestions(context,room)]}),
     Prec.highest(keymap.of([{key:'Mod-Enter', run:()=>{ run(); return true }}])),
     keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...completionKeymap, ...searchKeymap, indentWithTab]),
     EditorView.updateListener.of(update => {
