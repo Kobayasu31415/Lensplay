@@ -56,3 +56,17 @@ onFace("nose", () => {
 Chrome と ffmpeg をインストールし、`npm run test:web` を実行します。テストでは公開リレーへ接続し、テスト画像と仮想マイクを用いて、別々のブラウザコンテキストで誤ったパスワード、映像・音声、共有描画、エラー時の保護、4人接続、作成者の退出を確認します。公開サービスに依存するため、オフラインでは実行できません。
 
 ライセンスは `ThirdPartyNotices.txt` および `WebNotices.txt` に収録しています。
+
+## Cloudflare Workers で公開する
+
+ブラウザで `npx --yes cf@1.4.0 auth login` の承認を済ませ、対象のCloudflareアカウントを確認します。リポジトリのルートで以下を実行すると、`lensplay` Worker の静的配信を更新します。
+
+```sh
+npm run build:web
+npx --yes cf@1.4.0 deploy dist-web --dry-run
+npm run deploy:web
+```
+
+`cloudflare.config.ts` が配信先を、`web/_headers` がレスポンスヘッダーを定義します。デプロイ対象は `dist-web/` のみです。リレーの接続先を変更するときは `web/room.js` と `web/_headers` の両方を更新してください。GitHubへのpushだけでは自動配信されません。
+
+公開先で確認する場合は `ROOMS_URL` に末尾がスラッシュの公開URLを指定して `npm run test:web` を実行します。
