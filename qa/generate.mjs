@@ -61,8 +61,10 @@ try {
   assert(!JSON.stringify(body).includes('never send'))
   await send('failure',502)
   await send('broken',422)
+  await send('黒猫の耳',200)
+  assert.match(calls.at(-1).body.instructions,/drawEar/)
   await send('test',200)
-  await send('test',200)
+  assert.doesNotMatch(calls.at(-1).body.instructions,/drawEar/)
   await send('test',429)
   assert.equal(calls.length,5)
   const failed={code:'return',final:false,failure:'No visible changes'}
