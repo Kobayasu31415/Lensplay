@@ -16,6 +16,13 @@ const options={
   outboundService:async request=>{
     const body=await request.json()
     calls.push({url:request.url,auth:request.headers.get('Authorization'),body})
+    if(Array.isArray(body.input)){
+      const {brief}=JSON.parse(body.input[0].content[0].text)
+      return Response.json({status:'completed',usage:{input_tokens:1400,input_tokens_details:{cached_tokens:100},output_tokens:90},
+        output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({
+          evidence:'test',verdict:brief,code:sample.code,privateData:key
+        })}]}]})
+    }
     if(body.input==='failure')return new Response(key,{status:401})
     if(body.input==='broken')return Response.json({status:'incomplete'})
     return Response.json({status:'completed',output:[{type:'message',content:[
@@ -24,15 +31,16 @@ const options={
   }
 }
 const server=new Miniflare(convertV4MiniflareOptions(options))
-async function send(prompt,expected,from=origin) {
-  const res=await server.dispatchFetch(origin+'/api/filter',{
+async function send(prompt,expected,from=origin,check) {
+  const res=await server.dispatchFetch(origin+'/api/filter'+(check?'/review':''),{
     method:'POST',headers:{Origin:from,'Content-Type':'application/json'},
-    body:JSON.stringify({prompt,room:'never send',model:'ignored'})
+    body:JSON.stringify({prompt,...check,room:'never send',model:'ignored'})
   })
   assert.equal(res.status,expected)
   assert.equal(res.headers.get('Cache-Control'),'no-store')
   const data=await res.text()
   assert(!data.includes(key))
+  if(check&&expected===200)assert.equal(res.headers.get('x-lensplay-tokens'),'1400,100,90')
   return JSON.parse(data)
 }
 try {
@@ -57,5 +65,22 @@ try {
   await send('test',200)
   await send('test',429)
   assert.equal(calls.length,5)
+  const failed={code:'return',final:false,failure:'No visible changes'}
+  const image='data:image/jpeg;base64,'+Buffer.from([255,216,255,192,0,11,8,2,160,3,128,1,1,17,0,255,217]).toString('base64')
+  const sheet={code:'return',final:false,image,changes:[50,60,70]}
+  await send('approve',400,origin,{...sheet,image:'https://other.test/a.jpg'})
+  await send('approve',400,origin,{...sheet,image:'data:image/jpeg;base64,/9j/invalid'})
+  await send('approve',400,origin,{...failed,final:true})
+  assert.equal(calls.length,5)
+  assert.deepEqual(await send('revise',200,origin,failed),{approved:false,code:sample.code})
+  assert.equal(calls.at(-1).body.input[0].content.length,1)
+  await send('approve',422,origin,failed)
+  assert.deepEqual(await send('revise',200,origin,sheet),{approved:false,code:sample.code})
+  const input=calls.at(-1).body.input[0].content
+  assert.deepEqual(input[1],{type:'input_image',image_url:image,detail:'high'})
+  assert(!input[0].text.includes('never send'))
+  await send('reject',422,origin,{...sheet,final:true})
+  assert.deepEqual(await send('approve',200,origin,{...sheet,final:true}),{approved:true})
+  console.log('Vision input, failed renders, repairs, final approval and usage reporting OK')
   console.log('Worker validation, response sanitization and five requests per minute OK')
 }finally{await server.dispose()}

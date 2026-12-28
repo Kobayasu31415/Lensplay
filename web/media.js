@@ -1,78 +1,10 @@
 import {createTracker,topology} from '../src/tracking.js'
 import {paint} from './paint.js'
+import {Effect,W,H,buffer,mobile} from './effect.js'
+import {fixture,loadPortrait} from './test-face.js'
 
-const mobile=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>1
-const W=mobile?640:800,H=mobile?480:600
 const fps=mobile?15:24
 const stop=stream=>stream?.getTracks().forEach(t=>t.stop())
-const buffer=()=>Object.assign(document.createElement('canvas'),{width:W,height:H})
-
-// Exercise face-dependent commands even if the camera is off or no face is visible.
-const point=(x,y)=>({x,y,z:0})
-const sample={
-  id:1,width:210,height:260,eyeDistance:92,angle:0,smile:0,mouthOpen:0,
-  yaw:0,pitch:0,mirrored:true,blinkLeft:0,blinkRight:0,expressions:{},
-  eyes:point(400,280),leftEye:point(354,280),rightEye:point(446,280),
-  center:point(400,300),nose:point(400,320),forehead:point(400,170),
-  mouth:point(400,360),chin:point(400,430),points:Array(478).fill(point(400,300))
-}
-class Effect {
-  constructor(code,error) {
-    this.error=error
-    this.code=code
-    this.worker=new Worker(new URL('./effects.worker.js',import.meta.url),{type:'module'})
-    this.ready=new Promise((resolve,reject)=>{this.check=resolve;this.reject=reject})
-    this.worker.onmessage=({data})=>{
-      if(this.done)return
-      if(data.error)return this.fail(data.error)
-      if(data.ready)return this.submit(buffer(),[sample],-1)
-      clearTimeout(this.timer)
-      this.busy=false
-      try {
-        // The input is held until this reply. Never expose a half-painted frame
-        // or the unfiltered staging buffer to captureStream.
-        if(this.check){
-          const trial=buffer()
-          paint(trial.getContext('2d'),this.source,this.faces,topology,data.json)
-          this.check()
-          this.check=null
-        } else this.present?.(this.source,this.faces,data.json,this.version)
-      } catch(e){this.fail(e.message)}
-      finally {this.source=null;this.faces=null}
-    }
-    this.worker.onerror=e=>this.fail(e.message||'描画を開始できませんでした')
-    this.worker.onmessageerror=()=>this.fail('描画データを受け取れませんでした')
-    this.timer=setTimeout(()=>this.fail('描画の準備に時間がかかっています'),12000)
-    this.worker.postMessage({type:'install',code,topology})
-  }
-  submit(source,faces,version) {
-    if(this.busy||this.done)return
-    this.version=version
-    this.source=source
-    this.faces=faces
-    this.busy=true
-    clearTimeout(this.timer)
-    this.timer=setTimeout(()=>this.fail('描画時間を超えました'),1800)
-    try {
-      this.worker.postMessage({type:'frame',faces,W,H,t:performance.now()/1000})
-    } catch(e){this.fail(e.message)}
-  }
-  fail(message) {
-    if(this.done)return
-    if(!this.check)this.error(message)
-    this.close(new Error(message))
-  }
-  close(reason=new Error('キャンセルしました')) {
-    clearTimeout(this.timer)
-    this.done=true
-    this.busy=false
-    this.source=null
-    this.faces=null
-    this.worker.terminate()
-    if(this.check)this.reject(reason)
-  }
-}
-
 export class Studio {
   constructor(canvas,change,notice,showIssue) {
     this.change=change
@@ -105,6 +37,9 @@ export class Studio {
   }
   // A private canvas and VM keep the draft out of captureStream and shared state.
   async preview(code,canvas,label,signal,error) {
+    const photo=await loadPortrait()
+    if(signal.aborted)return
+    const example=fixture(W,H)
     const fx=new Effect(code,error)
     signal.addEventListener('abort',()=>fx.close(),{once:true})
     await fx.ready
@@ -125,19 +60,8 @@ export class Studio {
         fx.submit(source,this.faces)
       } else {
         label.textContent='サンプルでプレビュー中'
-        ctx.fillStyle='#282934'
-        ctx.fillRect(0,0,W,H)
-        ctx.fillStyle='#ffce92'
-        ctx.beginPath()
-        ctx.ellipse(sample.center.x,sample.center.y,105,130,0,0,Math.PI*2)
-        ctx.fill()
-        ctx.fillStyle=ctx.strokeStyle='#402d26'
-        for(const p of [sample.leftEye,sample.rightEye]){
-          ctx.beginPath();ctx.arc(p.x,p.y,8,0,Math.PI*2);ctx.fill()
-        }
-        ctx.lineWidth=5
-        ctx.beginPath();ctx.arc(sample.mouth.x,sample.mouth.y-16,24,.45,Math.PI-.45);ctx.stroke()
-        fx.submit(source,[sample])
+        example.draw(ctx,photo)
+        fx.submit(source,[example.face])
       }
     }
     tick(performance.now())

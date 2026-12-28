@@ -1,3 +1,5 @@
+import {checkedFilter} from './check-filter.js'
+
 const template=`// 鼻先を追いかける丸
 if (!face) return
 
@@ -21,6 +23,8 @@ export function newFilterDialog(publish) {
     generated=null
     error.hidden=true
     $('#preview').width=0
+    $('#test-result').open=false
+    $('#test-result img').removeAttribute('src')
   }
   function update() {
     const waiting=controller&&!generated
@@ -67,14 +71,11 @@ export function newFilterDialog(publish) {
     update()
     prompt.blur()
     try {
-      const response=await fetch('./api/filter',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({prompt:prompt.value.trim()}),signal:AbortSignal.any([signal,AbortSignal.timeout(45000)])})
-      if(!response.headers.get('content-type')?.includes('application/json'))throw Error('この環境では文章からの生成は利用できません')
-      const result=await response.json()
-      if(!response.ok)throw Error(result.error||'生成に失敗しました')
+      const result=await checkedFilter(prompt.value.trim(),signal,text=>{submit.textContent=text})
       if(signal.aborted)return
       await studio.preview(result.code,$('#preview'),$('#preview-label'),signal,showError)
       if(signal.aborted)return
+      $('#test-result img').src=result.sheet
       name.value=result.name
       generated=result
       update()
