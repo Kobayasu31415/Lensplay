@@ -103,6 +103,45 @@ export class Studio {
     this.ctx.fillStyle='#202124'
     this.ctx.fillRect(0,0,W,H)
   }
+  // A private canvas and VM keep the draft out of captureStream and shared state.
+  async preview(code,canvas,label,signal,error) {
+    const fx=new Effect(code,error)
+    signal.addEventListener('abort',()=>fx.close(),{once:true})
+    await fx.ready
+    if(signal.aborted)return
+    canvas.width=W;canvas.height=H
+    const target=canvas.getContext('2d')
+    const source=buffer(),ctx=source.getContext('2d')
+    fx.present=(frame,faces,json)=>paint(target,frame,faces,topology,json)
+    let last=-Infinity
+    const tick=now=>{
+      if(signal.aborted||this.closed||fx.done)return
+      requestAnimationFrame(tick)
+      if(fx.busy||now-last<80||document.hidden)return
+      last=now
+      if(this.cam&&this.faces.length&&!this.stalled) {
+        ctx.drawImage(this.input,0,0)
+        label.textContent='自分だけのプレビュー'
+        fx.submit(source,this.faces)
+      } else {
+        label.textContent='サンプルでプレビュー中'
+        ctx.fillStyle='#282934'
+        ctx.fillRect(0,0,W,H)
+        ctx.fillStyle='#ffce92'
+        ctx.beginPath()
+        ctx.ellipse(sample.center.x,sample.center.y,105,130,0,0,Math.PI*2)
+        ctx.fill()
+        ctx.fillStyle=ctx.strokeStyle='#402d26'
+        for(const p of [sample.leftEye,sample.rightEye]){
+          ctx.beginPath();ctx.arc(p.x,p.y,8,0,Math.PI*2);ctx.fill()
+        }
+        ctx.lineWidth=5
+        ctx.beginPath();ctx.arc(sample.mouth.x,sample.mouth.y-16,24,.45,Math.PI-.45);ctx.stroke()
+        fx.submit(source,[sample])
+      }
+    }
+    tick(performance.now())
+  }
   async test(code) {
     const trial=new Effect(code,()=>{})
     try {await trial.ready} finally {trial.close()}

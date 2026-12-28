@@ -88,6 +88,29 @@ try{
     },page===phone)
   }
   console.log('Face-dependent drawing sent from mobile WebKit to desktop Chrome OK')
+  // Mock only the generation endpoint. The real filter VM and peer connection
+  // must keep the red draft private until the author publishes it.
+  let payload
+  await phone.route('**/api/filter',async route=>{
+    payload=route.request().postDataJSON()
+    await route.fulfill({json:{name:'赤い窓',code:'if(face){ctx.fillStyle="#ff0000";ctx.fillRect(0,0,W/2,H/2)}'}})
+  })
+  await phone.click('#new')
+  await phone.fill('#prompt','赤い窓を描く')
+  await phone.click('#create-filter')
+  await phone.waitForFunction(()=>document.querySelector('#preview').getContext('2d').getImageData(5,5,1,1).data[0]===255)
+  assert.deepEqual(payload,{prompt:'赤い窓を描く'})
+  assert.equal(await phone.evaluate(()=>document.querySelector('#camera').getContext('2d').getImageData(5,5,1,1).data[1]),255)
+  assert.notEqual(await desktop.textContent('#filename'),'赤い窓')
+  await phone.click('#create-filter')
+  await desktop.waitForFunction(()=>document.querySelector('#filename').textContent==='赤い窓')
+  await desktop.waitForFunction(()=>{
+    const ctx=document.createElement('canvas').getContext('2d')
+    ctx.drawImage(document.querySelector('.remote video'),0,0)
+    const [r,g,b]=ctx.getImageData(5,5,1,1).data
+    return r>180&&g<50&&b<50
+  })
+  console.log('Private prompt preview and explicit sharing from WebKit OK')
   // An unavailable filter engine must not fall back to raw video silently.
   const block=route=>route.abort()
   await phone.route('**/assets/emscripten-module-*.wasm',block)

@@ -4,6 +4,7 @@ import {icon,setIcons,sticker} from '../src/art.js'
 import {makeEditor} from '../src/editor.js'
 import {Studio} from './media.js'
 import {connect} from './room.js'
+import {newFilterDialog} from './new-filter.js'
 
 const $=s=>document.querySelector(s)
 const glyph=i=>createElement(i,{width:19,height:19,'stroke-width':1.9,'aria-hidden':'true'})
@@ -16,7 +17,7 @@ const initial=clean(new URLSearchParams(location.hash.slice(1)).get('room')||'')
 let generated={id:format(random(12)),password:random(14)}
 let join={id:valid(initial)?format(initial):'',password:''}
 let creating,connection,details,studio,entered=false,current,busy=false,timer,session=0
-let scene,drafts=new Map(),pendingCode
+let scene,drafts=new Map()
 const permissionHint='ブラウザとOSの許可画面を確認してください'
 const remote=new Map()
 const editor=makeEditor($('#editor'),edit,run,{room:true})
@@ -285,22 +286,9 @@ async function publish(item,add=false) {
 function run(){if(current)publish({...current,code:editor.value})}
 $('#run').onclick=run
 $('#reset').onclick=()=>{editor.set(current.code);edit(current.code)}
-const template='// 鼻先を追いかける丸\nif (!face) return\n\nonFace("nose", () => {\n  ctx.fillStyle = "#ff6346"\n  ctx.beginPath()\n  ctx.arc(0, 0, 7 + Math.sin(t * 3), 0, 7)\n  ctx.fill()\n})'
-function add(copy){
-  pendingCode=copy?editor.value:template
-  $('#newname').value=copy?current.name.slice(0,19)+' コピー':'フィルター '+(scene.items.length-6)
-  $('#add').showModal()
-  $('#newname').select()
-}
-$('#new').onclick=()=>add(false)
-$('#duplicate').onclick=()=>add(true)
-$('#add form').onsubmit=e=>{
-  e.preventDefault()
-  const name=$('#newname').value.trim()
-  if(!name)return
-  $('#add').close()
-  publish({name,id:'fx-'+crypto.randomUUID(),code:pendingCode},true)
-}
+const add=newFilterDialog((name,code)=>publish({name,id:'fx-'+crypto.randomUUID(),code},true))
+$('#new').onclick=()=>{if(!busy)add(studio,'フィルター '+(scene.items.length-6))}
+$('#duplicate').onclick=()=>{if(!busy)add(studio,current.name.slice(0,19)+' コピー',editor.value)}
 $('#help').onclick=()=>{$('#guide').showModal();$('#guide').scrollTop=0}
 $('#api').onclick=()=>{$('#guide').showModal();$('#reference').scrollIntoView()}
 for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest('dialog').close()

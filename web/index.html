@@ -41,7 +41,7 @@
     <p id="privacy">カメラとマイクはオフです</p>
     <div id="strip" hidden>
       <div id="choices"></div>
-      <button id="new"><i data-icon="plus"></i>新規</button>
+      <button id="new" title="文章またはコードから新規作成"><i data-icon="plus"></i>新規</button>
     </div>
   </section>
   <form id="lobby">
@@ -87,15 +87,28 @@
 </dialog>
 <dialog id="add">
   <form><div class="row"><h2>新規フィルター</h2><div class="spacer"></div><button type="button" data-close aria-label="閉じる"><i data-icon="close"></i></button></div>
-    <label>フィルター名<input id="newname" maxlength="24" required autocomplete="off"></label>
-    <p>新しく作成し、全員の映像に適用します。</p>
-    <button class="primary">作成して切り替える</button>
+    <div id="describe">
+      <label>どんなフィルターにする？
+        <textarea id="prompt" rows="3" maxlength="500" placeholder="例：まばたきすると、金色の星が両目からこぼれる"></textarea>
+      </label>
+      <p id="disclosure">入力した説明をOpenAIに送ります。映像や音声は送りません。</p>
+      <div id="draft" hidden>
+        <canvas id="preview" aria-label="自分だけのプレビュー"></canvas>
+        <small id="preview-label"></small>
+      </div>
+      <p id="prompt-error" role="alert" hidden></p>
+    </div>
+    <label id="name-field">フィルター名<input id="newname" maxlength="24" required autocomplete="off"></label>
+    <p id="new-hint">新しく作成し、全員の映像に適用します。</p>
+    <button id="create-filter" class="primary">作成して切り替える</button>
+    <button type="button" id="switch-method"></button>
   </form>
 </dialog>
 <dialog id="guide">
   <div class="row"><h2>遊び方</h2><div class="spacer"></div><button data-close aria-label="閉じる"><i data-icon="close"></i></button></div>
   <p>表示名を入力し、ルームを作成します。パスワードは空欄でも作成できます。右上の「招待」から招待文を共有しましょう。参加者は最大4人です。</p>
   <p>カメラとマイクは自分でオンにします。ブラウザとOSの許可画面が別のモニターに出ていないか確認してください。</p>
+  <p>「新規」で作りたい見た目を文章で説明し、「生成してプレビュー」を押します。自分だけのプレビューで確認後、「全員に適用」で共有できます。「コードで作る」も選べます。</p>
   <p>全員がフィルターを切り替え、コードを編集できます。「全員に適用」または ⌘ / Ctrl + Enter で上書きします。複製すると元のフィルターも残せます。同時に更新すると、最後の変更が優先されます。</p>
   <p>全員が退出すると共有内容は消えます。P2Pのため、接続相手にIPアドレスが伝わる場合があります。公開リレーとSTUNを接続に使い、通話は端末間で行います。ネットワークによっては接続できません。</p>
   <h2 id="reference">フィルター API</h2>

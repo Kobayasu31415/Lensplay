@@ -107,6 +107,7 @@ try{
   }
   console.log('all presets, mic and camera toggles OK')
   await b.click('#new')
+  await b.click('#switch-method')
   await b.fill('#newname','Test')
   await b.click('#add .primary')
   await a.waitForFunction(()=>document.querySelector('#filename').textContent==='Test')

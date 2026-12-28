@@ -16,3 +16,8 @@ packaged/
 coverage/
 dist-web/
 .cloudflare/
+
+# Cloudflare local secrets and state
+.dev.vars
+.dev.vars.*
+.wrangler/
