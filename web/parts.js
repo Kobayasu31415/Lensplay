@@ -1,5 +1,5 @@
 // Loaded as source into the same QuickJS realm as guest.js. No browser objects.
-(function makeParts(ctx,face,t,onFace,Path2D) {
+(function makeParts(ctx,face,t,onFace,Path2D,motion) {
   function fill(d,color) {
     ctx.fillStyle=color
     ctx.fill(new Path2D(d))
@@ -199,5 +199,42 @@
       glint(34,-6,6)
     })
   }
-  return {catEars,catNose,whiskers,blush,glasses,bunnyEars,star:o=>gem(o||{},false),heart:o=>gem(o||{},true),sparkle,crown,halo}
+  // Capture in camera coordinates once. Reopening or turning the head must
+  // not move particles already in flight. Keep separate queues per face.
+  function fall({from='bothEyes',trigger='blink',size=17,count=1,x=0,y=5,spin=1},draw) {
+    if(!face)return
+    const key=trigger+':'+from
+    if(!motion.has(key))motion.set(key,{ready:true,drops:[]})
+    const track=motion.get(key)
+    const level=trigger==='smile'?face.smile:trigger==='mouth'?face.mouthOpen:
+      (face.blinkLeft+face.blinkRight)/2
+    if(level<.28)track.ready=true
+    if(level>.55&&track.ready){
+      track.ready=false
+      const anchors=from==='bothEyes'?[face.leftEye,face.rightEye]:[face[from]]
+      const u=face.width/100,c=Math.cos(face.angle),s=Math.sin(face.angle)
+      for(const [i,p] of anchors.entries()){
+        if(!Number.isFinite(p?.x))throw Error('parts.fall の from を確認してください')
+        const side=anchors.length===1?0:i?1:-1
+        for(let j=0;j<Math.min(3,count);j++){
+          track.drops.push({t:t+.095*j,u,side,j,x:p.x+u*(x*c-y*s),y:p.y+u*(x*s+y*c)})
+        }
+      }
+    }
+    track.drops=track.drops.filter(p=>t-p.t<.85).slice(-12)
+    for(const p of track.drops){
+      const age=t-p.t
+      if(age<0)continue
+      const drift=p.side? p.side*(22+12*p.j) : [0,-28,28][p.j]
+      const scale=p.u*size/100*Math.min(1,.6+age*5)
+      ctx.save()
+      ctx.translate(p.x+p.u*drift*age,p.y+p.u*age*(28+210*age))
+      ctx.rotate((drift<0?-1:1)*spin*age*1.7)
+      ctx.scale(scale,scale)
+      ctx.globalAlpha=Math.min(1,(.85-age)*8)
+      draw(age)
+      ctx.restore()
+    }
+  }
+  return {fall,catEars,catNose,whiskers,blush,glasses,bunnyEars,star:o=>gem(o||{},false),heart:o=>gem(o||{},true),sparkle,crown,halo}
 })

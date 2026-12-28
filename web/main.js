@@ -100,7 +100,7 @@ function resetStudio() {
 }
 resetStudio()
 $('#camera-retry').onclick=()=>{
-  if(!$('#plain').hidden)studio.use(studio.code)
+  if(!$('#plain').hidden)studio.use(studio.code,studio.asset)
   else {
     studio.off('cam')
     studio.toggle('cam')
@@ -228,14 +228,14 @@ function status() {
 }
 function sync(value) {
   const next=value.items.find(f=>f.id===value.active)
-  const changed=next.id!==current?.id||next.code!==current?.code
+  const changed=next.id!==current?.id||next.code!==current?.code||next.asset!==current?.asset
   const conflict=next.id===current?.id&&changed&&drafts.has(next.id)&&next.code!==drafts.get(next.id)
   current=next
   scene=value
   if(drafts.get(next.id)===next.code)drafts.delete(next.id)
   if(changed){
     $('#issue').hidden=true
-    studio.use(next.code)
+    studio.use(next.code,next.asset)
     const code=drafts.get(next.id)??next.code
     if(editor.value!==code)editor.set(code)
     if(conflict)notice('共有コードが更新されました。手元の下書きは保持しています')
@@ -272,7 +272,7 @@ async function publish(item,add=false) {
   $('#issue').hidden=true
   try {
     if(item.code.length>12000)throw Error('コードは12,000文字以内で入力してください')
-    await studio.test(item.code)
+    await studio.test(item.code,item.asset)
     if(session!==token)return
     if(scene!==before)throw Error('共有コードが更新されました。内容を確認して再度適用してください')
     const items=add?[...scene.items,item]:scene.items.map(f=>f.id===item.id?item:f)
@@ -286,9 +286,9 @@ async function publish(item,add=false) {
 function run(){if(current)publish({...current,code:editor.value})}
 $('#run').onclick=run
 $('#reset').onclick=()=>{editor.set(current.code);edit(current.code)}
-const add=newFilterDialog((name,code)=>publish({name,id:'fx-'+crypto.randomUUID(),code},true))
+const add=newFilterDialog((name,code,asset)=>publish({name,asset,id:'fx-'+crypto.randomUUID(),code},true))
 $('#new').onclick=()=>{if(!busy)add(studio,'フィルター '+(scene.items.length-6))}
-$('#duplicate').onclick=()=>{if(!busy)add(studio,current.name.slice(0,19)+' コピー',editor.value)}
+$('#duplicate').onclick=()=>{if(!busy)add(studio,current.name.slice(0,19)+' コピー',editor.value,current.asset)}
 $('#help').onclick=()=>{$('#guide').showModal();$('#guide').scrollTop=0}
 $('#api').onclick=()=>{$('#guide').showModal();$('#reference').scrollIntoView()}
 for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest('dialog').close()

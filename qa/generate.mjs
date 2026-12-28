@@ -16,13 +16,20 @@ const options={
   outboundService:async request=>{
     const body=await request.json()
     calls.push({url:request.url,auth:request.headers.get('Authorization'),body})
+    if(request.url==='https://api.openai.com/v1/images/generations'){
+      assert.equal(body.model,'gpt-image-2.6-flare')
+      assert.equal(body.background,'transparent')
+      assert.equal(body.n,1)
+      return Response.json({usage:{input_tokens:1400,input_tokens_details:{cached_tokens:100},output_tokens:90},
+        data:[{b64_json:'iVBORw0KGgo=',secret:key}]})
+    }
     const studio=body.text.format.name
     if(studio.startsWith('studio_')){
       assert.equal(body.model,'gpt-5.4')
       assert(!JSON.stringify(body).includes('never send'))
       const output={
         studio_plan:{criteria:'triggers once',view:'blink',a:'first',b:'second'},
-        studio_draw:sample,
+        studio_draw:body.input.includes('long-title')?{...sample,name:'A'.repeat(35)}:sample,
         studio_compare:{action:'approve',pick:'a',usable:true,evidence:'ok'}
       }[studio]
       return Response.json({status:'completed',usage:{input_tokens:1400,input_tokens_details:{cached_tokens:100},output_tokens:90},
@@ -105,6 +112,10 @@ try {
   await send('test',429,origin,{step:'plan'})
   const criteria='triggers once'
   assert.deepEqual(await send('test',200,origin,{step:'draw',criteria,direction:'first',slot:'a'}),sample)
+  assert.equal((await send('long-title',200,origin,{step:'draw',criteria,direction:'first',slot:'b'})).name.length,24)
+  assert.equal((await send('test',200,origin,{step:'art',description:'one sticker'})).png,'data:image/png;base64,iVBORw0KGgo=')
+  await send('test',400,origin,{step:'art',description:' '})
+  await send('test',400,origin,{step:'draw',slot:'a',direction:'test',criteria,reference:'https://example.org/image.jpg'})
   const item={code:sample.code,metrics:[],image,detail:image}
   const compare={step:'compare',criteria,round:0,view:'blink',items:[item,item]}
   await send('test',400,origin,{...compare,round:4})

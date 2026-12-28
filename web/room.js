@@ -1,3 +1,4 @@
+import {spriteStore} from './sprite.js'
 import {joinRoom,getRelaySockets} from 'trystero'
 import {presets} from '../src/presets.js'
 
@@ -18,6 +19,7 @@ export function validScene(value) {
   return Array.isArray(list)&&list.length<=24&&list.length>=originals.length&&
     list.some(f=>f?.id===value.active)&&list.every((f,i)=>named(f?.name)&&
       (i<originals.length?f.id===originals[i].id:typeof f.id==='string'&&/^fx-[a-f0-9-]{36}$/.test(f.id))&&
+      f.asset===undefined&&(f.spriteId===undefined||typeof f.spriteId==='string'&&/^[a-f0-9]{64}$/.test(f.spriteId))&&
       typeof f.code==='string'&&f.code.length<=12000)&&
     new Set(list.map(f=>f.id)).size===list.length
 }
@@ -28,6 +30,8 @@ export function connect({id,password,name,create,stream,profile},ui) {
   const scene=room.makeState('filters',null,{maxBytes:56000,validate:validScene})
   const people=room.makeUserState('person',null,{maxBytes:512,validate:validPerson})
   const peers=new Map()
+  const sprites=spriteStore(room,peers)
+  let syncing
   let synced=false,closed=false,audio=null,timeout,mismatch=false
   const safe=fn=>(...args)=>{if(!closed)return fn(...args)}
   const report=safe(()=>ui.count(peers.size+1,Object.values(getRelaySockets()).some(ws=>ws.readyState===1)))
@@ -39,8 +43,17 @@ export function connect({id,password,name,create,stream,profile},ui) {
     if(audio)add(audio,target)
   }
   const timer=setInterval(report,2000)
-  scene.onChange(safe(value=>{
+  scene.onChange(safe(async value=>{
     if(!validScene(value))return
+    syncing?.abort()
+    syncing=new AbortController()
+    const {signal}=syncing
+    try{value=await sprites.unpack(value,signal)}
+    catch(e){
+      if(!signal.aborted)(synced?ui.notice:ui.fail)(e.message)
+      return
+    }
+    if(signal.aborted)return
     if(!synced){
       clearTimeout(timeout)
       ui.enter()
@@ -89,12 +102,14 @@ export function connect({id,password,name,create,stream,profile},ui) {
   return {
     update,
     set:async value=>{
+      value=await sprites.pack(value)
       if(!validScene(value)||new TextEncoder().encode(JSON.stringify(value)).length>54000)
         throw Error('フィルター数またはコードの上限を超えました')
       await scene.set(value)
     },
     close(){
       closed=true
+      syncing?.abort()
       clearInterval(timer);clearTimeout(timeout)
       stream.getTracks().forEach(track=>track.stop())
       room.leave().catch(()=>{})

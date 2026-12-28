@@ -36,18 +36,18 @@ export class Studio {
     this.ctx.fillRect(0,0,W,H)
   }
   // A private canvas and VM keep the draft out of captureStream and shared state.
-  async preview(code,canvas,label,signal,error) {
+  async preview(code,canvas,label,signal,error,asset) {
     const photo=await loadPortrait()
     if(signal.aborted)return
     const example=fixture(W,H)
-    const fx=new Effect(code,error)
+    const fx=new Effect(code,error,asset)
     signal.addEventListener('abort',()=>fx.close(),{once:true})
     await fx.ready
     if(signal.aborted)return
     canvas.width=W;canvas.height=H
     const target=canvas.getContext('2d')
     const source=buffer(),ctx=source.getContext('2d')
-    fx.present=(frame,faces,json)=>paint(target,frame,faces,topology,json)
+    fx.present=(frame,faces,json)=>paint(target,frame,faces,topology,json,fx.sprite)
     let last=-Infinity
     const tick=now=>{
       if(signal.aborted||this.closed||fx.done)return
@@ -66,20 +66,21 @@ export class Studio {
     }
     tick(performance.now())
   }
-  async test(code) {
-    const trial=new Effect(code,()=>{})
+  async test(code,asset) {
+    const trial=new Effect(code,()=>{},asset)
     try {await trial.ready} finally {trial.close()}
   }
   problem(message,filter=false) {
     this.blank()
     this.showIssue(message,filter)
   }
-  async use(code) {
+  async use(code,asset) {
+    this.asset=asset
     this.code=code
     this.loading?.close()
     this.loading=null
     this.bypass=false
-    if(this.effect?.code===code&&!this.effect.done)return
+    if(this.effect?.code===code&&this.effect.asset===asset&&!this.effect.done)return
     this.filterError=''
     this.showIssue('')
     let fx
@@ -87,7 +88,7 @@ export class Studio {
       fx=new Effect(code,msg=>{
         this.filterError=msg
         if(this.cam)this.problem(msg,true)
-      })
+      },asset)
       this.loading=fx
       await fx.ready
       if(this.loading!==fx)return
@@ -95,7 +96,7 @@ export class Studio {
       this.effect=fx
       fx.present=(source,faces,json,v)=>{
         if(!this.cam||v!==this.version||this.effect!==fx||this.bypass)return
-        paint(this.stage,source,faces,topology,json)
+        paint(this.stage,source,faces,topology,json,fx.sprite)
         this.ctx.drawImage(this.stage.canvas,0,0)
         if(this.output.dataset.ready!=='true')this.output.dataset.ready='true'
       }

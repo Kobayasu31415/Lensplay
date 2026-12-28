@@ -1,3 +1,4 @@
+import {illustrate} from './art.js'
 import {studioTask} from './studio.js'
 const runtime=`Lensplay runs editable JavaScript once per face per frame in an isolated Canvas2D environment. The camera is already drawn. Use if (!face) return before accessing landmarks. Do not iterate faces. W,H are pixels, t is seconds, state persists per face, isFirst guards full-screen effects. face has width,height,eyeDistance,angle(radians), smile,mouthOpen,blinkLeft,blinkRight (0-1), and pixel points eyes (midpoint), leftEye,rightEye,center,nose,mouth,forehead,chin,points[0..477].
 Write top-level statements like if (!face) return; parts.catEars(); directly in code. NEVER wrap the script in a function or arrow. Use only the listed parts; draw anything else yourself. For curved silhouettes use closed contours with joined Bézier curves, tapered tips and distinct inner and outer edges, not a thick stroked arc or opaque cover-up.
@@ -105,13 +106,15 @@ async function respond(request,env) {
   if(request.method!=='POST')return error(405,'POSTのみ利用できます')
   if(request.headers.get('Origin')!==url.origin)return error(403,'アプリから生成してください')
   if(request.headers.get('Content-Type')?.split(';')[0]!=='application/json')return error(415,'送信形式を確認してください')
-  const body=await readBody(request,studio?1900000:review?970000:4096).catch(()=>null)
+  const body=await readBody(request,studio?2200000:review?970000:4096).catch(()=>null)
   const prompt=typeof body?.prompt==='string'?body.prompt.trim():''
   if(!prompt||prompt.length>500)return error(400,'作りたいフィルターを500文字以内で入力してください')
   if(!env.OPENAI_API_KEY)return error(503,'フィルター生成は準備中です。コードからは作成できます。')
+  const art=studio&&body.step==='art'
   let task={instructions:runtime+'\n'+design,input:prompt,text:{format:generation},max_output_tokens:3100}
   let stage
-  if(studio){
+  if(art)stage={phase:'art'}
+  else if(studio){
     try {stage=studioTask(prompt,body,{schema,runtime,validSheet,modelCode})} catch {stage=null}
     if(!stage)return error(400,'制作指示またはテスト画像を確認できません')
     task=stage.request
@@ -125,6 +128,7 @@ async function respond(request,env) {
     const phase=studio?stage.phase:review?(body.final?'verify':body.round===1?'refine':'review'):'create'
     const key=phase+':'+(request.headers.get('CF-Connecting-IP')||'local')
     if(!(await env.PROMPT_RATE.limit({key})).success)return error(429,'少し待ってからもう一度生成してください')
+    if(art)return await illustrate(body,env,reply,error)
     const response=await fetch('https://api.openai.com/v1/responses',{
       method:'POST',redirect:'manual',signal:AbortSignal.timeout(studio?135000:50000),
       headers:{Authorization:'Bearer '+env.OPENAI_API_KEY,'Content-Type':'application/json'},

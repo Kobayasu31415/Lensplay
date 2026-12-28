@@ -134,6 +134,23 @@ try{
     return r>180&&g<50&&b<50
   })
   console.log('Private prompt preview and explicit sharing from WebKit OK')
+  await phone.click('#new')
+  await phone.click('#switch-method')
+  await phone.setInputFiles('#art-file','qa/fixtures/solo.png')
+  await phone.waitForSelector('#art-thumb:not([hidden])')
+  await phone.fill('#newname','画像を共有')
+  await phone.fill('#source-code','ctx.sprite(W/2,H/2,W,H)')
+  await phone.click('#create-filter')
+  await phone.waitForSelector('#draft:not([hidden])')
+  await phone.click('#create-filter')
+  await desktop.waitForFunction(()=>document.querySelector('#filename').textContent==='画像を共有')
+  await desktop.waitForFunction(()=>{
+    const c=document.querySelector('#camera').getContext('2d')
+    const [r,g,b]=c.getImageData(5,5,1,1).data
+    return r>80&&g>60&&b>50
+  })
+  assert.equal(reviews.length,2)
+  console.log('Private attachment shared and painted on desktop via P2P')
   // An unavailable filter engine must not fall back to raw video silently.
   const block=route=>route.abort()
   await phone.route('**/assets/emscripten-module-*.wasm',block)

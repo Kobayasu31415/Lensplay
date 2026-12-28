@@ -96,8 +96,16 @@
         <button type="button" id="careful" aria-pressed="false">こだわり</button>
       </div>
       <small id="quality-note"></small>
-      <p id="disclosure">説明文と生成コード、架空の人物に描画したテスト画像をOpenAIに送ります。通話の映像や音声は送りません。</p>
+      <label id="art-choice" hidden><input id="auto-art" type="checkbox" checked>必要に応じて透過素材も生成（追加のAPI利用料）</label>
+      <p id="disclosure">生成時に説明文、添付素材、生成コード、架空の人物に描画したテスト画像をOpenAIに送ります。通話の映像や音声は送りません。</p>
     </div>
+    <div class="row" id="art-row">
+      <input hidden id="art-file" type="file" accept="image/png,image/jpeg,image/webp">
+      <img id="art-thumb" hidden alt="フィルター素材">
+      <button type="button" class="outline" id="attach-art">画像を追加</button>
+      <button type="button" id="remove-art" hidden>外す</button>
+    </div>
+    <small id="art-note" hidden></small>
     <div id="draft" hidden>
       <canvas id="preview" aria-label="自分だけのプレビュー"></canvas>
       <small id="preview-label"></small>
@@ -147,6 +155,15 @@ parts.star({ anchor: "leftEye", y: -19,
   scale: 0.8 + 0.15 * Math.sin(t * 3) })</pre>
   <p>耳は catEars / bunnyEars（fur、inner）、顔は catNose / blush / whiskers（color）、メガネは glasses（frame、lens、round）、飾りは star / heart / sparkle / halo / crown（color）。色は #rrggbb、透けるレンズは #rrggbbaa で指定できます。</p>
   <p>位置は x と y、倍率は scale、角度は angle（ラジアン）、透明度は opacity で調整できます。星・ハート・光は anchor で基準点を変えられます。</p>
+  <p>新規作成で画像を1枚添付すると、<code>ctx.sprite(中心X, 中心Y, 幅)</code> で何度でも描けます。高さを4番目に指定することもできます。共有すると素材も参加者に渡ります。手書きコードのプレビューは端末内で処理します。</p>
+  <pre>onFace("eyes", () => ctx.sprite(0, 0, 110))</pre>
+  <p><code>parts.fall</code> は、まばたきで両目から自作の絵を落とします。毎フレーム呼び、中心を (0, 0) として幅100で描きます。起点は from、きっかけは trigger（blink / smile / mouth）で変えられます。</p>
+  <pre>parts.fall({ from: "bothEyes", size: 15 }, () => {
+  ctx.fillStyle = "#ffb000"
+  ctx.beginPath()
+  ctx.arc(0, 0, 48, 0, 7)
+  ctx.fill()
+})</pre>
   <p><code>ctx</code> はCanvas 2Dの基本描画、変形、パス、グラデーションに対応。<code>mesh("#74ffcc", 1, .7)</code> で顔メッシュ、<code>filter("grayscale(1)")</code> で色調を変更できます。</p>
   <p><code>W, H, t, state, faces, isFirst, topology</code> が使えます。顔の傾きは face.angle、笑顔は face.smile、口の開きは face.mouthOpen です。DOM、外部通信、映像のピクセル取得には対応していません。</p>
 </dialog>

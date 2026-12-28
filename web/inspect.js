@@ -29,7 +29,7 @@ export async function inspect(view,{draw,output,face,signal}) {
       const k=times.indexOf(i)
       if(k<0)continue
       const x=Math.round(k%3*896/3)
-      crop(x,k<3?0:336,Math.round((k%3+1)*896/3)-x,336,202,-14)
+      crop(x,k<3?0:336,Math.round((k%3+1)*896/3)-x,336,222,-26)
     }
   }
   return canvas.toDataURL('image/jpeg',.9)

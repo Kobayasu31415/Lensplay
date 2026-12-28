@@ -90,5 +90,32 @@ try {
   assert.equal(answer.code,moving)
   assert.equal(answer.detail===b.detail,true)
   assert.deepEqual(actions.slice(3).map(m=>m.view),['blink','eyes','blink'])
+  const sprite=await page.evaluate(async()=>{
+    const {prepareSprite,validSprite}=await import('/sprite.js')
+    const {renderCheck}=await import('/check-filter.js')
+    const canvas=document.createElement('canvas')
+    const ctx=canvas.getContext('2d')
+    ctx.fillStyle='#00ff00'
+    ctx.fillRect(20,20,40,40)
+    const png=await prepareSprite(canvas.toDataURL())
+    if(!validSprite(png)||validSprite('https://example.org'))throw Error('expected a local PNG')
+    const draw='parts.fall({size:20},()=>ctx.sprite(0,0,100))'
+    const result=await renderCheck(draw,new AbortController().signal,'blink',png)
+    if(result.failure)throw Error(result.failure)
+    const img=new Image()
+    img.src=result.detail
+    await img.decode()
+    canvas.width=896
+    canvas.height=672
+    ctx.drawImage(img,0,0)
+    return Array.from({length:6},(_,i)=>{
+      const data=ctx.getImageData(Math.floor(i%3*896/3),i<3?0:336,297,336).data
+      let n=0,y=0
+      for(let j=0;j<data.length;j+=4)if(data[j+1]>210&&data[j]<50&&data[j+2]<50){n++;y+=Math.floor(j/4/297)}
+      return n?Math.round(y/n):-1
+    })
+  })
+  assert(sprite[0]===-1&&sprite[1]>0&&sprite[2]>sprite[1]&&sprite[3]>sprite[2]&&sprite[4]>sprite[3],sprite.join())
+  console.log('Uploaded sprite falls after blink release',sprite)
   console.log('Studio distinguished moving vs stuck at identical pose renders and compared edits')
 }finally{await browser.close();await server.close()}

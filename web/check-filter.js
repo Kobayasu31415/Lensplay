@@ -32,7 +32,7 @@ function difference(before,after,face) {
 
 // No Studio, camera, room, or live preview references enter this renderer.
 // Only the dedicated fixture sheet is ever encoded for the vision request.
-export async function renderCheck(code,signal,view) {
+export async function renderCheck(code,signal,view,asset) {
   const photo=await loadPortrait()
   signal.throwIfAborted()
   const input=buffer(),output=buffer()
@@ -42,13 +42,15 @@ export async function renderCheck(code,signal,view) {
   sheet.width=896;sheet.height=672
   const grid=sheet.getContext('2d')
   let rejectFrame
-  const fx=new Effect(code,message=>rejectFrame?.(Error(message)))
+  let spriteUsed=false
+  const fx=new Effect(code,message=>rejectFrame?.(Error(message)),asset)
   const cancel=()=>{fx.close();rejectFrame?.(signal.reason)}
   signal.addEventListener('abort',cancel,{once:true})
   const draw=(faces,t)=>new Promise((resolve,reject)=>{
     rejectFrame=reject
     fx.present=(source,points,json)=>{
-      paint(dst,source,points,topology,json)
+      if(asset&&json.includes('["sprite",'))spriteUsed=true
+      paint(dst,source,points,topology,json,fx.sprite)
       resolve()
     }
     fx.submit(input,faces,0,t)
@@ -72,6 +74,7 @@ export async function renderCheck(code,signal,view) {
       const test=fixture(W,H,poses[0])
       test.draw(src,photo)
       const detail=await inspect(view,{draw,output,face:test.face,signal})
+      if(asset&&!spriteUsed)return {failure:'The supplied sprite never appeared. Use ctx.sprite(centerX,centerY,width).'}
       return {image:sheet.toDataURL('image/jpeg',.91),metrics,detail}
     }
     if(Math.max(...changes)<16)return {failure:'No visible effect in neutral, blink, or smile/open-mouth tests.'}

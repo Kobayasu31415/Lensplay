@@ -2,6 +2,7 @@
 // It records a drawing command list. No native handles cross the VM boundary.
 (function install(build, topology, makeParts) {
   let states = new Map()
+  const motion = new WeakMap()
   let commands, values, stack
   const put = (...args) => {
     if (commands.length >= 4800) throw Error('描画命令が多すぎます')
@@ -51,7 +52,8 @@
         fn(ctx)
         ctx.restore()
       }
-      const paint=build(makeParts(ctx,face,t,onFace,Path2D))
+      if(!motion.has(state))motion.set(state,new Map())
+      const paint=build(makeParts(ctx,face,t,onFace,Path2D,motion.get(state)))
       paint(ctx,face,faces,W,H,t,state,mesh,topology,filter,onFace,i===0,false,Path2D)
       while(stack.length)ctx.restore()
     }

@@ -22,7 +22,7 @@ function css(s) {
   check(text(s,180)&&/^(?:(?:saturate|contrast|invert|sepia|brightness|hue-rotate|grayscale|opacity)\(-?[\d.]+(?:deg|%)?\)\s*|blur\((?:[0-9]|1[0-6])px\)\s*){1,6}$/.test(s))
   return s
 }
-export function paint(ctx,source,faces,topology,json) {
+export function paint(ctx,source,faces,topology,json,sprite) {
   const list=JSON.parse(json)
   check(Array.isArray(list)&&list.length<=4800)
   if(typeof ctx.reset==='function')ctx.reset()
@@ -69,6 +69,13 @@ export function paint(ctx,source,faces,topology,json) {
       check(text(a,256)&&valid(b)&&valid(c))
       budget(100+a.length)
       ctx[op](a,b,c)
+    } else if(op==='sprite'){
+      if(!sprite)throw Error('画像素材を追加してください')
+      check((args.length===3||args.length===4)&&args.every(valid))
+      const h=d??c*sprite.height/sprite.width
+      check(c>0&&h>0&&c<=4096&&h<=4096)
+      budget(240)
+      ctx.drawImage(sprite,a-c/2,b-h/2,c,h)
     } else if(op==='mesh') {
       check(++meshes<=8&&Number.isInteger(a)&&faces[a]&&text(b)&&valid(c)&&valid(d))
       segments=topology.edges.length*2
