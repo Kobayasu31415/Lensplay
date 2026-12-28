@@ -81,7 +81,7 @@ try {
   const input=calls.at(-1).body.input[0].content
   assert.deepEqual(input[1],{type:'input_image',image_url:image,detail:'high'})
   assert(!input[0].text.includes('never send'))
-  await send('reject',422,origin,{...sheet,final:true})
+  assert.match((await send('reject',422,origin,{...sheet,final:true})).error,/test/)
   assert.deepEqual(await send('approve',200,origin,{...sheet,final:true}),{approved:true})
   console.log('Vision input, failed renders, repairs, final approval and usage reporting OK')
   console.log('Worker validation, response sanitization and five requests per minute OK')
