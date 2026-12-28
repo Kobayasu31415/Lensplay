@@ -22,7 +22,7 @@ export function studioTask(prompt,body,{schema,runtime,validSheet,modelCode}) {
   if(step==='plan'){
     const upload=body.reference!==undefined
     if(upload&&!validSprite(body.reference))return
-    const auto=body.auto===true&&!upload
+    const auto=body.auto!==false&&!upload
     const guidance=upload?'Both designs must use the provided image as the key sprite. Describe its appearance and proportions in both briefs.':
       auto?'You can commission a single transparent illustration. For detailed wearables, characters and illustrated objects strongly prefer one. Write a self-contained art brief for the one reusable object in assetPrompt (under 100 words, no face, no animation or scene). For eyewear include the entire connected pair in front view. Plan two ways to animate or embellish this same asset. For procedural effects, mesh, color filters, text or simple geometry, return empty assetPrompt.':''
     const input=upload?[{role:'user',content:[{type:'input_text',text:prompt},{type:'input_image',image_url:body.reference,detail:'high'}]}]:prompt

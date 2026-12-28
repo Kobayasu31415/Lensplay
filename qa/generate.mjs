@@ -28,7 +28,7 @@ const options={
       assert.equal(body.model,'gpt-5.4')
       assert(!JSON.stringify(body).includes('never send'))
       const output={
-        studio_plan:{criteria:'triggers once',view:'blink',a:'first',b:'second'},
+        studio_plan:{criteria:'triggers once',view:'blink',a:'first',b:'second',assetPrompt:'a transparent sticker'},
         studio_draw:body.input.includes('long-title')?{...sample,name:'A'.repeat(35)}:sample,
         studio_compare:{action:'approve',pick:'a',usable:true,evidence:'ok'}
       }[studio]
@@ -83,7 +83,10 @@ try {
   assert.deepEqual(await send('黒猫の耳',200),sample)
   assert.match(calls.at(-1).body.instructions,/parts\.catEars/)
   assert.match(calls.at(-1).body.instructions,/custom JS/)
-  assert.equal((await send('test',200,origin,{step:'plan'})).view,'blink')
+  const planned=await send('test',200,origin,{step:'plan'})
+  assert.equal(planned.view,'blink')
+  assert.equal(planned.assetPrompt,'a transparent sticker')
+  assert(calls.at(-1).body.text.format.schema.required.includes('assetPrompt'))
   await send('test',429)
   assert.equal(calls.length,5)
   const failed={code:'return',final:false,failure:'No visible changes'}

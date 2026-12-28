@@ -4,12 +4,12 @@ import {renderCheck,request} from './check-filter.js'
 export const viewNames={blink:'まばたき',mouth:'口の開閉',smile:'笑顔',motion:'時間変化',
   head:'頭の拡大',eyes:'目元の拡大',face:'顔の拡大'}
 
-export async function directFilter(prompt,signal,progress,{asset,auto=false}={}){
+export async function directFilter(prompt,signal,progress,{asset}={}){
   const ask=body=>request('/studio',{prompt,...body},signal)
   progress('デザインを2案考えています…')
-  const plan=await ask({step:'plan',auto,reference:asset})
+  const plan=await ask({step:'plan',auto:!asset,reference:asset})
   let artWarning=''
-  if(!asset&&auto&&plan.assetPrompt){
+  if(!asset&&plan.assetPrompt){
     progress('透過素材を作成中…')
     try{
       const {png}=await ask({step:'art',description:plan.assetPrompt})

@@ -90,31 +90,61 @@ try{
   console.log('Face-dependent drawing sent from mobile WebKit to desktop Chrome OK')
   // Mock only the generation endpoint. The real filter VM and peer connection
   // must keep the red draft private until the author publishes it.
-  let payload
-  const reviews=[]
-  await phone.route('**/api/filter',async route=>{
-    payload=route.request().postDataJSON()
-    await route.fulfill({json:{name:'赤い窓',code:'if(face){ctx.fillStyle="#ff8800";ctx.fillRect(0,0,W/2,H/2)}'}})
+  const png=await phone.evaluate(()=>{
+    const canvas=document.createElement('canvas')
+    canvas.width=canvas.height=16
+    const ctx=canvas.getContext('2d')
+    ctx.fillStyle='#ff0000'
+    ctx.fillRect(0,0,16,16)
+    return canvas.toDataURL()
   })
-  await phone.route('**/api/filter/review',async route=>{
-    reviews.push(route.request().postDataJSON())
-    await route.fulfill({json:reviews.length===1?
-      {approved:false,code:'if(face){ctx.fillStyle="#ff0000";ctx.fillRect(0,0,W/2,H/2)}'}:{approved:true}})
+  const plans=[],reviews=[],draws=[]
+  let artworks=0
+  await phone.route('**/api/filter**',async route=>{
+    const data=route.request().postDataJSON()
+    const {step,slot}=data
+    let json
+    if(step==='plan'){
+      plans.push(data)
+      json={criteria:'red',view:'face',a:'left',b:'right',assetPrompt:'a red square'}
+    }else if(step==='art'){
+      artworks++
+      json={png}
+    }else if(step==='draw'){
+      draws.push(data)
+      json={name:'赤い窓',code:'ctx.sprite(W/4,H/4,W/2,H/2)'+(slot==='b'?';parts.blush()':'')}
+    }else if(step==='compare'){
+      reviews.push(data)
+      json={action:'approve',pick:'a'}
+    }else return route.abort()
+    await route.fulfill({json})
   })
   await phone.click('#new')
+  assert.equal(await phone.locator('#add input:visible,#add textarea:visible').count(),1)
+  assert.equal(await phone.locator('#quality,#art-choice,#quick,#careful').count(),0)
+  assert.equal(await phone.isVisible('#attach-art'),false)
   await phone.fill('#prompt','赤い窓を描く')
   await phone.click('#create-filter')
-  await phone.waitForFunction(()=>document.querySelector('#preview').getContext('2d').getImageData(5,5,1,1).data[0]===255)
-  assert.deepEqual(payload,{prompt:'赤い窓を描く'})
-  assert.deepEqual(reviews.map(r=>r.round),[0,1])
-  assert.notEqual(reviews[0].image,reviews[1].image)
-  for(const r of reviews){
-    assert.match(r.image,/^data:image\/jpeg;base64,/)
-    assert.deepEqual(Object.keys(r).sort(),['changes','code','final','image','metrics','prompt','round'])
-    assert(r.changes.every(n=>n>0))
+  await phone.waitForSelector('#draft:not([hidden])')
+  assert.deepEqual(plans[0],{step:'plan',prompt:'赤い窓を描く',auto:true})
+  assert.equal(artworks,1)
+  assert.equal(draws.length,2)
+  assert(draws.every(d=>d.reference?.startsWith('data:image/png;base64,')))
+  assert.equal(reviews[0].items.length,2)
+  for(const item of reviews[0].items){
+    assert.match(item.image,/^data:image\/jpeg;base64,/)
+    assert.match(item.detail,/^data:image\/jpeg;base64,/)
   }
-  assert.match(reviews[1].code,/ff0000/)
-  assert.equal(await phone.locator('#test-result > img').getAttribute('src')===reviews[1].image,true)
+  assert.equal(await phone.locator('#test-result > img').getAttribute('src')===reviews[0].items[0].image,true)
+  assert.equal(await phone.isVisible('#newname'),false)
+  assert.equal(await phone.inputValue('#newname'),'赤い窓')
+  await phone.fill('#prompt','次の赤い窓')
+  assert.equal(await phone.isVisible('#art-thumb'),false)
+  await phone.click('#create-filter')
+  await phone.waitForSelector('#draft:not([hidden])')
+  assert.equal(artworks,2)
+  assert.equal(plans[1].reference,undefined)
+  await phone.waitForFunction(()=>document.querySelector('#preview').getContext('2d').getImageData(5,5,1,1).data[0]===255)
   assert.equal(await phone.evaluate(()=>document.querySelector('#camera').getContext('2d').getImageData(5,5,1,1).data[1]),255)
   assert.notEqual(await desktop.textContent('#filename'),'赤い窓')
   await phone.click('#source-edit summary')
@@ -138,8 +168,16 @@ try{
   await phone.click('#switch-method')
   await phone.setInputFiles('#art-file','qa/fixtures/solo.png')
   await phone.waitForSelector('#art-thumb:not([hidden])')
-  await phone.fill('#newname','画像を共有')
+  await phone.click('#switch-method')
+  await phone.fill('#prompt','素材をそのまま使う')
+  await phone.click('#create-filter')
+  await phone.waitForSelector('#draft:not([hidden])')
+  assert.equal(plans[2].auto,false)
+  assert.match(plans[2].reference,/^data:image\/png;base64,/)
+  assert.equal(artworks,2)
+  await phone.click('#source-edit summary')
   await phone.fill('#source-code','ctx.sprite(W/2,H/2,W,H)')
+  await phone.fill('#newname','画像を共有')
   await phone.click('#create-filter')
   await phone.waitForSelector('#draft:not([hidden])')
   await phone.click('#create-filter')
@@ -149,7 +187,7 @@ try{
     const [r,g,b]=c.getImageData(5,5,1,1).data
     return r>80&&g>60&&b>50
   })
-  assert.equal(reviews.length,2)
+  assert.equal(reviews.length,3)
   console.log('Private attachment shared and painted on desktop via P2P')
   // An unavailable filter engine must not fall back to raw video silently.
   const block=route=>route.abort()

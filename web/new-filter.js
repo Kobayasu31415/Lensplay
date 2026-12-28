@@ -1,6 +1,5 @@
 import {prepareSprite} from './sprite.js'
 import {directFilter,viewNames} from './director.js'
-import {checkedFilter} from './check-filter.js'
 
 const template=`// パーツと自分の絵を重ねる例
 if (!face) return
@@ -21,7 +20,7 @@ export function newFilterDialog(publish) {
   const method=$('#switch-method'),error=$('#prompt-error')
   let studio,manual,copy,controller,ready,generated
 
-  let careful=false,asset,reading=false,selection=0
+  let asset,reading=false,selection=0
   const file=$('#art-file'),thumb=$('#art-thumb')
   const spriteExample='onFace("eyes", () => ctx.sprite(0, -88, 40))'
   function setImage(value){
@@ -43,26 +42,16 @@ export function newFilterDialog(publish) {
       const png=await prepareSprite(chosen)
       if(selection!==key)return
       setImage(png)
-      chooseMode(true)
       if(source.value===template)source.value=spriteExample
     }catch(e){if(selection===key)showError(e.message)}
     finally{if(selection===key){reading=false;update()}}
   }
   $('#remove-art').onclick=()=>{
     reset()
-    setImage(null)
+    setImage()
     if(source.value===spriteExample)source.value=template
     update()
   }
-  function chooseMode(value){
-    careful=value
-    $('#art-choice').hidden=!careful||!!asset||!!generated
-    $('#quick').setAttribute('aria-pressed',String(!value))
-    $('#careful').setAttribute('aria-pressed',String(value))
-    $('#quality-note').textContent=value?'GPT-5.4 が2案を描いて比較します。数分かかることがあります。':'GPT-5.4 mini で1案をすばやく作ります。'
-  }
-  $('#quick').onclick=()=>chooseMode(false)
-  $('#careful').onclick=()=>chooseMode(true)
   function reset() {
     controller?.abort()
     controller=null
@@ -78,26 +67,24 @@ export function newFilterDialog(publish) {
     const waiting=reading||controller&&!ready
     const writing=!manual&&!generated
     $('#describe').hidden=manual
-    $('#art-choice').hidden=!careful||!!asset||!!generated
-    $('#auto-art').disabled=!!waiting
+    $('#art-row').hidden=!manual&&!asset
     $('#attach-art').hidden=!!generated
     $('#attach-art').textContent=asset?'画像を変更':'画像を追加'
     $('#attach-art').disabled=$('#remove-art').disabled=!!waiting
     $('#remove-art').hidden=!asset||!!generated
     $('#art-note').hidden=!asset&&!generated?.artWarning
-    $('#art-note').textContent=generated?.artWarning||(manual?'ctx.sprite(x, y, 幅) で描画。全員に適用すると素材も共有します。':'画像を使う場合は「こだわり」で生成します。全員に適用すると素材も共有します。')
-    $('#quality').hidden=$('#quality-note').hidden=!!generated
-    $('#careful').disabled=!!waiting
-    $('#quick').disabled=!!waiting||!!asset
+    $('#art-note').textContent=generated?.artWarning||(manual?'ctx.sprite(x, y, 幅) で描画。全員に適用すると素材も共有します。':'全員に適用すると素材も共有します。')
     $('#disclosure').hidden=!!generated
     $('#draft').hidden=!ready
     $('#test-result').hidden=!generated
-    $('#name-field').hidden=edit.hidden=writing
+    $('#name-field').hidden=!manual
+    edit.hidden=writing
+    $('#new-hint').textContent=generated?'「'+name.value+'」を全員の映像に適用します。':'新しく作成し、全員の映像に適用します。'
     $('#new-hint').hidden=!ready
-    name.required=ready
+    name.required=manual&&ready
     prompt.readOnly=source.readOnly=!!waiting
-    method.hidden=copy||!!generated
-    method.textContent=manual?'文章から作る':'コードで作る'
+    method.hidden=copy||!!generated||!!waiting
+    method.textContent=manual?'文章から作る':'画像・コードを使う'
     submit.disabled=!!waiting||!(writing?prompt:source).value.trim()
     submit.textContent=ready?'全員に適用':writing?(waiting?'生成中…':'生成してプレビュー'):
       (waiting?'描画中…':'手元でプレビュー')
@@ -108,8 +95,14 @@ export function newFilterDialog(publish) {
     error.hidden=false
     update()
   }
-  dialog.onclose=()=>{selection++;reading=false;setImage(null);reset();prompt.value=source.value='';studio=generated=null}
-  prompt.oninput=()=>{reset();generated=null;update()}
+  dialog.onclose=()=>{selection++;reading=false;setImage();reset();prompt.value=source.value='';studio=generated=null}
+  prompt.oninput=()=>{
+    // Keep an explicitly attached file, not the previous prompt's generated art.
+    if(generated?.createdArt)setImage()
+    reset()
+    generated=null
+    update()
+  }
   source.oninput=()=>{
     // A local edit invalidates the previous test sheet. Never send edits to AI.
     reset()
@@ -141,10 +134,9 @@ export function newFilterDialog(publish) {
     source.blur()
     try {
       if(!manual){
-        const generate=careful?directFilter:checkedFilter
-        const result=await generate(prompt.value.trim(),signal,text=>{submit.textContent=text},{asset,auto:$('#auto-art').checked})
+        const result=await directFilter(prompt.value.trim(),signal,text=>{submit.textContent=text},{asset})
         if(signal.aborted)return
-        generated=result
+        generated={...result,createdArt:!asset&&!!result.asset}
         if(result.asset)setImage(result.asset)
         source.value=result.code
         name.value=result.name
@@ -168,7 +160,6 @@ export function newFilterDialog(publish) {
   return (input,title,duplicate,existing)=>{
     reset()
     setImage(existing)
-    chooseMode(!!existing)
     studio=input
     generated=null
     copy=duplicate!==undefined
@@ -179,5 +170,6 @@ export function newFilterDialog(publish) {
     update()
     dialog.showModal()
     if(manual)name.select()
+    else prompt.focus()
   }
 }
