@@ -36,7 +36,12 @@ export function paint(ctx,source,faces,topology,json) {
     const [op,...args]=entry
     const [a,b,c,d]=args
     if(methods.has(op)){
-      check(args.every(valid))
+      const direction=op==='arc'?5:op==='ellipse'?7:-1
+      for(const [i,value] of args.entries()){
+        if(valid(value)||i===direction&&typeof value==='boolean')continue
+        if(op==='roundRect'&&i===4&&Array.isArray(value)&&value.length>=1&&value.length<=4&&value.every(valid))continue
+        throw Error('ctx.'+op+' の第'+(i+1)+'引数を確認してください')
+      }
       if(op==='save')check(++depth<=64)
       if(op==='restore')check(--depth>=0)
       if(op==='beginPath')segments=0
@@ -51,11 +56,14 @@ export function paint(ctx,source,faces,topology,json) {
       else throw Error('未対応の描画プロパティです')
     } else if(op==='stroke'||op==='fill'||op==='clip') {
       check(++fills<=500)
-      if(!args.length){budget(segments+10);ctx[op]()}
+      const rule=[]
+      if(op!=='stroke'&&['evenodd','nonzero'].includes(args.at(-1)))rule.push(args.pop())
+      check(args.length<=1)
+      if(!args.length){budget(segments+10);ctx[op](...rule)}
       else {
         check(text(a?.path,4096)&&(pathSize+=a.path.length)<32000)
         budget(a.path.length+10)
-        ctx[op](new Path2D(a.path))
+        ctx[op](new Path2D(a.path),...rule)
       }
     } else if(op==='fillText'||op==='strokeText') {
       check(text(a,256)&&valid(b)&&valid(c))
@@ -72,6 +80,6 @@ export function paint(ctx,source,faces,topology,json) {
     } else if(op==='filter') {
       check(++effects<=4)
       ctx.save();ctx.resetTransform();ctx.filter=css(a);ctx.drawImage(source,0,0);ctx.restore()
-    } else throw Error('未対応の描画命令です')
+    } else throw Error('未対応の描画命令です '+(text(op,48)?'ctx.'+op:''))
   }
 }

@@ -21,6 +21,8 @@ try {
     'parts.glasses({round:true});parts.bunnyEars();parts.heart({anchor:"mouth"})',
     'parts.halo();parts.sparkle();parts.catEars({inner:"#aaffdd",fur:"#f67a18"})',
     'parts.star({anchor:"leftEye",y:-18});parts.crown();parts.glasses()',
+    'onFace("forehead",()=>{ctx.beginPath();ctx.arc(0,0,15,0,7,false);ctx.ellipse(0,0,10,8,0,0,-7,true);ctx.fill("evenodd")})',
+    'onFace("nose",()=>{ctx.beginPath();ctx.roundRect(-12,-5,24,10,[1,4]);ctx.clip("nonzero");ctx.fill(new Path2D("M-12 -5H12V5H-12Z"),"evenodd")})',
     'const parts=1;'+custom
   ]){
     const {changes,metrics,failure}=await render(code)
@@ -29,6 +31,8 @@ try {
     assert(metrics.every(m=>m.bounds.length===4))
     if(code===cat)assert(metrics.every(m=>!m.edges.length))
   }
+  assert.match((await render('ctx.arc(false,0,10,0,6);ctx.fill()')).failure,/ctx\.arc/)
+  assert((await render('ctx.fill("invalid")')).failure)
   assert((await render('return')).failure)
   assert((await render('parts.notAPart()')).failure)
   console.log('WebKit rendered 11 parts, custom-only and mixed JS, legacy variable, no-face and pose checks')

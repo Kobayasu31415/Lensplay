@@ -20,13 +20,13 @@ const options={
       const {brief}=JSON.parse(body.input[0].content[0].text)
       return Response.json({status:'completed',usage:{input_tokens:1400,input_tokens_details:{cached_tokens:100},output_tokens:90},
         output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({
-          evidence:'test',verdict:brief,code:sample.code,privateData:key
+          evidence:'test',verdict:brief,code:'()=>{'+sample.code+'}',privateData:key
         })}]}]})
     }
     if(body.input==='failure')return new Response(key,{status:401})
     if(body.input==='broken')return Response.json({status:'incomplete'})
     return Response.json({status:'completed',output:[{type:'message',content:[
-      {type:'output_text',text:JSON.stringify({...sample,privateData:key})}
+      {type:'output_text',text:JSON.stringify({...sample,code:body.input==='黒猫の耳'?'\x60\x60\x60js\nfunction () {\n'+sample.code+'\n}\n\x60\x60\x60':sample.code,privateData:key})}
     ]}]})
   }
 }
@@ -61,7 +61,7 @@ try {
   assert(!JSON.stringify(body).includes('never send'))
   await send('failure',502)
   await send('broken',422)
-  await send('黒猫の耳',200)
+  assert.deepEqual(await send('黒猫の耳',200),sample)
   assert.match(calls.at(-1).body.instructions,/parts\.catEars/)
   await send('test',200)
   assert.match(calls.at(-1).body.instructions,/custom JS/)
