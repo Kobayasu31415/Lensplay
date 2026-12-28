@@ -1,0 +1,98 @@
+// WebKit mobile layout + a desktop Chrome peer. Only synthetic video.
+// After building, point ROOMS_URL to a running preview or production.
+import {chromium,webkit,devices} from 'playwright-core'
+import {readFileSync} from 'node:fs'
+import assert from 'node:assert/strict'
+const url=process.env.ROOMS_URL||'http://127.0.0.1:4174/'
+const chrome=await chromium.launch({channel:'chrome',args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']})
+const safari=await webkit.launch()
+try{
+  const desktop=await chrome.newPage()
+  const phone=await safari.newPage({...devices['iPhone 13']})
+  for(const page of [phone,desktop]){
+    page.setDefaultTimeout(28000)
+    page.on('pageerror',err=>console.error(err.message))
+    page.on('console',m=>{if(/Room connection/.test(m.text()))console.log(m.text())})
+  }
+  await phone.addInitScript(src=>{
+    const image=new Image()
+    image.src=src
+    Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:async()=>{
+      await image.decode()
+      const c=document.createElement('canvas')
+      c.width=640;c.height=480
+      const draw=()=>c.getContext('2d').drawImage(image,0,0,640,480)
+      draw()
+      const stream=c.captureStream(15)
+      const interval=setInterval(()=>stream.active?draw():clearInterval(interval),66)
+      return stream
+    }}})
+    // Force the old bitmap transfer path to fail.
+    window.createImageBitmap=async()=>{throw Error('ImageBitmap unavailable')}
+    CanvasRenderingContext2D.prototype.reset=undefined
+  },'data:image/png;base64,'+readFileSync('qa/fixtures/solo.png').toString('base64'))
+  await desktop.goto(url)
+  await desktop.fill('#nickname','Desktop')
+  const id=await desktop.inputValue('#room'),pw=await desktop.inputValue('#password')
+  await desktop.click('#cam')
+  await desktop.waitForSelector('#cam[aria-pressed=true]')
+  await desktop.click('#submit')
+  await desktop.waitForSelector('#panel')
+  await phone.goto(url+'#room='+id)
+  await phone.fill('#nickname','Mobile')
+  await phone.fill('#password',pw)
+  await phone.click('#cam')
+  await phone.waitForSelector('#camera[data-faces="1"]')
+  assert.equal(await phone.locator('#camera').evaluate(el=>el.width),640)
+  const localFrame=()=>phone.waitForFunction(()=>{
+    const ctx=document.querySelector('#camera').getContext('2d')
+    return ctx.getImageData(4,4,1,1).data[0]>80
+  })
+  await localFrame()
+  console.log('WebKit camera and face detection before joining OK')
+  await phone.click('#submit')
+  await phone.waitForSelector('#panel')
+  await localFrame()
+  await phone.waitForFunction(()=>document.querySelector('.remote video')?.videoWidth>0)
+  await desktop.waitForFunction(()=>{
+    const video=document.querySelector('.remote video')
+    if(!video?.videoWidth)return false
+    const ctx=document.createElement('canvas').getContext('2d')
+    ctx.drawImage(video,0,0)
+    return ctx.getImageData(4,4,1,1).data[0]>80
+  })
+  console.log('After join: local video on WebKit and non-black video in Chrome OK')
+  const editor=desktop.locator('.cm-content')
+  await editor.click()
+  await desktop.keyboard.press('ControlOrMeta+a')
+  await desktop.keyboard.insertText('if(face){ctx.fillStyle="#00ff00";ctx.fillRect(0,0,W/2,H/2)}')
+  await desktop.click('#run')
+  for(const page of [phone,desktop]){
+    await page.waitForFunction(local=>{
+      const source=document.querySelector(local?'#camera':'.remote video')
+      const ctx=document.createElement('canvas').getContext('2d')
+      ctx.drawImage(source,0,0,160,120)
+      const [r,g,b]=ctx.getImageData(10,10,1,1).data
+      // WebRTC codec conversion changes exact colour levels.
+      return r<60&&g>160&&b<60&&ctx.getImageData(155,115,1,1).data[1]<150
+    },page===phone)
+  }
+  console.log('Face-dependent drawing sent from mobile WebKit to desktop Chrome OK')
+  // An unavailable filter engine must not fall back to raw video silently.
+  const block=route=>route.abort()
+  await phone.route('**/assets/emscripten-module-*.wasm',block)
+  await desktop.click('[data-id=glasses]')
+  await phone.waitForSelector('#camera-issue:not([hidden]) #plain',{timeout:13000})
+  const blank=await phone.locator('#camera').evaluate(el=>Array.from(el.getContext('2d').getImageData(5,5,1,1).data))
+  assert.deepEqual(blank,[32,33,36,255])
+  await phone.unroute('**/assets/emscripten-module-*.wasm',block)
+  await phone.click('#camera-retry')
+  await localFrame()
+  console.log('Failure message, protected output, and in-room retry OK')
+  await phone.click('#hangup')
+  await desktop.click('#hangup')
+} catch(err){
+  for(const p of [...safari.contexts(),...chrome.contexts()].flatMap(c=>c.pages()))
+    console.log(await p.evaluate(()=>['#info','#camera-issue','#toast','#count','#issue'].map(id=>document.querySelector(id)?.textContent)))
+  throw err
+} finally {await safari.close();await chrome.close()}

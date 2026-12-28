@@ -90,10 +90,25 @@ function localTag() {
   $('#local-tag').replaceChildren(...studio.mic?[]:[glyph(MicOff)],details.name+'（自分）')
 }
 function resetStudio() {
-  studio=new Studio($('#camera'),mediaChanged,notice)
+  studio=new Studio($('#camera'),mediaChanged,notice,(message,filter)=>{
+    $('#camera-issue').hidden=!message
+    $('#camera-issue span').textContent=filter?'フィルターを描画できません。'+message:message
+    $('#plain').hidden=!filter
+  })
   mediaChanged()
 }
 resetStudio()
+$('#camera-retry').onclick=()=>{
+  if(!$('#plain').hidden)studio.use(studio.code)
+  else {
+    studio.off('cam')
+    studio.toggle('cam')
+  }
+}
+$('#plain').onclick=()=>{
+  studio.allowPlain()
+  $('#effect').textContent='自分のみ加工なし'
+}
 $('#mic').onclick=()=>studio.toggle('mic')
 $('#cam').onclick=()=>studio.toggle('cam')
 $('#hangup').replaceChildren(glyph(PhoneOff))
@@ -128,7 +143,9 @@ function person(id,p) {
   }
   tile.querySelector('.tag').replaceChildren(...p?.mic?[]:[glyph(MicOff)],p?.name||'参加者')
   tile.querySelector('.avatar').hidden=!!p?.cam
-  tile.querySelector('video').hidden=!p?.cam
+  const video=tile.querySelector('video')
+  video.hidden=!p?.cam
+  if(p?.cam&&video.srcObject&&video.paused)video.play().catch(()=>$('#unmute').hidden=false)
   if(!p?.mic)tile.querySelector('audio').muted=true
   else tile.querySelector('audio').muted=false
   return tile
@@ -138,11 +155,11 @@ function receive(id,stream) {
   const audio=!!stream.getAudioTracks().length
   const media=tile.querySelector(audio?'audio':'video')
   media.srcObject=stream
-  media.play().catch(()=>{if(audio)$('#unmute').hidden=false})
+  media.play().catch(()=>{$('#unmute').hidden=false})
 }
 $('#unmute').onclick=async()=>{
   $('#unmute').hidden=true
-  for(const media of document.querySelectorAll('.remote audio'))if(media.srcObject)await media.play().catch(()=>$('#unmute').hidden=false)
+  for(const media of document.querySelectorAll('.remote audio,.remote video:not([hidden])'))if(media.srcObject)await media.play().catch(()=>$('#unmute').hidden=false)
 }
 function remove(id){
   const tile=remote.get(id)
@@ -164,7 +181,7 @@ $('#lobby').onsubmit=e=>{
     // Do not transmit the pre-join preview while the room filter is loading.
     studio.inRoom=true
     studio.blank()
-    connection=connect({...details,create:creating,profile:profile(),stream:studio.output.captureStream(24)},
+    connection=connect({...details,create:creating,profile:profile(),stream:studio.output.captureStream(studio.fps)},
       {notice,enter,count,person,stream:receive,remove,scene:sync,fail:leave})
   } catch(err){ console.error(err);leave('WebRTCを開始できませんでした。最新のブラウザで開いてください') }
 }
@@ -223,7 +240,8 @@ function sync(value) {
     if(editor.value!==code)editor.set(code)
     if(conflict)notice('共有コードが更新されました。手元の下書きは保持しています')
   }
-  $('#filename').textContent=$('#effect').textContent=next.name
+  $('#filename').textContent=next.name
+  $('#effect').textContent=studio.bypass?'自分のみ加工なし':next.name
   status()
   const choices=$('#choices')
   choices.replaceChildren()

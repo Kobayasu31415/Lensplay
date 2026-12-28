@@ -3,8 +3,7 @@ import variant from '@jitl/quickjs-wasmfile-release-sync'
 import wasmURL from '@jitl/quickjs-wasmfile-release-sync/wasm?url'
 import guest from './guest.js?raw'
 
-import {paint} from './paint.js'
-let vm, render, deadline, topology, canvas
+let vm, render, deadline
 function unwrap(result) {
   if (!result.error) return result.value
   const err = result.error
@@ -13,10 +12,16 @@ function unwrap(result) {
     throw Error(vm.getString(err).slice(0,200))
   } finally { err.dispose() }
 }
-async function install({ code, topology:geometry }) {
-  topology=geometry
+async function install({ code, topology }) {
   const module = await newQuickJSWASMModuleFromVariant(newVariant(variant, {
-    wasmBinary: async () => (await fetch(wasmURL)).arrayBuffer()
+    wasmBinary: async () => {
+      for (let i=0;i<2;i++) {
+        const response=await fetch(wasmURL,{cache:i?'reload':'default'})
+        if(response.ok&&response.headers.get('content-type')?.includes('application/wasm'))
+          return response.arrayBuffer()
+      }
+      throw Error('フィルターの読み込みに失敗しました')
+    }
   }))
   vm=module.newContext()
   vm.runtime.setMemoryLimit(16*1024*1024)
@@ -36,19 +41,17 @@ self.onmessage=async ({data})=>{
   try {
     if('code' in data) return await install(data)
     deadline=performance.now()+90
-    const {frame,...params}=data
-    const input=vm.newString(JSON.stringify(params))
+    const input=vm.newString(JSON.stringify(data))
     try {
       const output=unwrap(vm.callFunction(render,vm.undefined,input))
       try {
         const json=vm.getString(output)
         if(json.length>240000) throw Error('描画データが大きすぎます')
-        canvas??=new OffscreenCanvas(data.W,data.H)
-        paint(canvas.getContext('2d'),frame,data.faces,topology,json)
-        const result=canvas.transferToImageBitmap()
-        postMessage({result},[result])
+        // Send only drawing instructions. No camera pixels or graphics surfaces
+        // cross the worker boundary, including during the initial sample frame.
+        postMessage({json})
       } finally {output.dispose()}
-    } finally {input.dispose();frame.close()}
+    } finally {input.dispose()}
   } catch(e) {
     postMessage({error:/interrupt/i.test(e.message)?'実行時間を超えました':e.message||'フィルターを実行できません'})
   }

@@ -22,6 +22,12 @@
       <div id="mine" class="tile">
         <div class="avatar"><div class="mascot"></div></div>
         <canvas id="camera" hidden aria-label="自分の映像"></canvas>
+        <span class="camera-loading" role="status">映像を準備中…</span>
+        <div id="camera-issue" hidden>
+          <span role="alert"></span>
+          <button id="camera-retry" class="outline">もう一度試す</button>
+          <button id="plain" class="outline">加工なしで送信</button>
+        </div>
         <span class="tag" id="local-tag">プレビュー</span>
         <span id="effect" hidden></span>
         <div class="focus" aria-hidden="true"><b></b><b></b><b></b><b></b></div>
@@ -30,7 +36,7 @@
     <div class="controls">
       <button id="mic"></button><button id="cam"></button>
       <button id="hangup" hidden aria-label="退出" title="退出"></button>
-      <button id="unmute" hidden>音声を再生</button>
+      <button id="unmute" hidden>再生を再開</button>
     </div>
     <p id="privacy">カメラとマイクはオフです</p>
     <div id="strip" hidden>

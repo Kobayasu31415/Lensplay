@@ -1,6 +1,9 @@
 import {createTracker,topology} from '../src/tracking.js'
+import {paint} from './paint.js'
 
-const W=800,H=600
+const mobile=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>1
+const W=mobile?640:800,H=mobile?480:600
+const fps=mobile?15:24
 const stop=stream=>stream?.getTracks().forEach(t=>t.stop())
 const buffer=()=>Object.assign(document.createElement('canvas'),{width:W,height:H})
 
@@ -16,36 +19,42 @@ const sample={
 class Effect {
   constructor(code,error) {
     this.error=error
+    this.code=code
     this.worker=new Worker(new URL('./effects.worker.js',import.meta.url),{type:'module'})
+    this.ready=new Promise((resolve,reject)=>{this.check=resolve;this.reject=reject})
     this.worker.onmessage=({data})=>{
+      if(this.done)return
       if(data.error)return this.fail(data.error)
       if(data.ready)return this.submit(buffer(),[sample],-1)
       clearTimeout(this.timer)
       this.busy=false
-      if(this.check) {
-        data.result.close()
-        this.check()
-        this.check=null
-      } else {
-        this.present?.(data.result,this.version)
-        data.result.close()
-      }
+      try {
+        // The input is held until this reply. Never expose a half-painted frame
+        // or the unfiltered staging buffer to captureStream.
+        if(this.check){
+          const trial=buffer()
+          paint(trial.getContext('2d'),this.source,this.faces,topology,data.json)
+          this.check()
+          this.check=null
+        } else this.present?.(this.source,this.faces,data.json,this.version)
+      } catch(e){this.fail(e.message)}
+      finally {this.source=null;this.faces=null}
     }
     this.worker.onerror=e=>this.fail(e.message||'描画を開始できませんでした')
+    this.worker.onmessageerror=()=>this.fail('描画データを受け取れませんでした')
     this.timer=setTimeout(()=>this.fail('描画の準備に時間がかかっています'),12000)
-    this.ready=new Promise((resolve,reject)=>{this.check=resolve;this.reject=reject})
     this.worker.postMessage({code,topology})
   }
-  async submit(source,faces,version) {
+  submit(source,faces,version) {
     if(this.busy||this.done)return
     this.version=version
+    this.source=source
+    this.faces=faces
     this.busy=true
     clearTimeout(this.timer)
     this.timer=setTimeout(()=>this.fail('描画時間を超えました'),1800)
     try {
-      const frame=await createImageBitmap(source)
-      if(this.done)return frame.close()
-      this.worker.postMessage({frame,faces,W,H,t:performance.now()/1000},[frame])
+      this.worker.postMessage({faces,W,H,t:performance.now()/1000})
     } catch(e){this.fail(e.message)}
   }
   fail(message) {
@@ -56,16 +65,31 @@ class Effect {
   close(reason=new Error('キャンセルしました')) {
     clearTimeout(this.timer)
     this.done=true
+    this.busy=false
+    this.source=null
+    this.faces=null
     this.worker.terminate()
     if(this.check)this.reject(reason)
   }
 }
 
 export class Studio {
-  constructor(canvas,change,notice) {
+  constructor(canvas,change,notice,showIssue) {
     this.change=change
     this.notice=notice
-    this.video=Object.assign(document.createElement('video'),{muted:true,playsInline:true})
+    this.showIssue=showIssue
+    this.fps=fps
+    this.video=Object.assign(document.createElement('video'),{muted:true,defaultMuted:true,autoplay:true,playsInline:true})
+    this.video.className='camera-source'
+    this.video.setAttribute('aria-hidden','true')
+    canvas.before(this.video)
+    this.onVisible=()=>{
+      if(document.hidden||!this.cam)return
+      this.lastFrame=performance.now()
+      this.video.play().catch(()=>this.problem('カメラの再生が一時停止しました'))
+    }
+    document.addEventListener('visibilitychange',this.onVisible)
+    this.stage=buffer().getContext('2d',{alpha:false})
     this.input=buffer()
     this.output=canvas
     canvas.width=W;canvas.height=H
@@ -75,6 +99,7 @@ export class Studio {
   }
   blank() {
     this.version++
+    this.output.dataset.ready='false'
     this.ctx.fillStyle='#202124'
     this.ctx.fillRect(0,0,W,H)
   }
@@ -82,36 +107,65 @@ export class Studio {
     const trial=new Effect(code,()=>{})
     try {await trial.ready} finally {trial.close()}
   }
+  problem(message,filter=false) {
+    this.blank()
+    this.showIssue(message,filter)
+  }
   async use(code) {
+    this.code=code
     this.loading?.close()
     this.loading=null
+    this.bypass=false
     if(this.effect?.code===code&&!this.effect.done)return
-    const fx=new Effect(code,msg=>{
-      this.blank()
-      this.notice('描画を停止しました。'+msg)
-    })
-    this.loading=fx
-    fx.code=code
+    this.filterError=''
+    this.showIssue('')
+    let fx
     try {
+      fx=new Effect(code,msg=>{
+        this.filterError=msg
+        if(this.cam)this.problem(msg,true)
+      })
+      this.loading=fx
       await fx.ready
       if(this.loading!==fx)return
       this.effect?.close()
       this.effect=fx
-      fx.present=(frame,v)=>{
-        if(this.cam&&v===this.version&&this.effect===fx) {
-          this.ctx.drawImage(frame,0,0)
-        }
+      fx.present=(source,faces,json,v)=>{
+        if(!this.cam||v!==this.version||this.effect!==fx||this.bypass)return
+        paint(this.stage,source,faces,topology,json)
+        this.ctx.drawImage(this.stage.canvas,0,0)
+        if(this.output.dataset.ready!=='true')this.output.dataset.ready='true'
       }
     } catch(e) {
-      if(this.loading===fx)this.notice(e.message)
+      if(!this.closed&&(!fx||this.loading===fx)){
+        this.effect?.close()
+        this.effect=null
+        this.filterError=e.message
+        if(this.cam)this.problem(e.message,true)
+      }
     } finally {if(this.loading===fx)this.loading=null}
+  }
+  allowPlain() {
+    if(!this.filterError||!this.cam)return
+    this.bypass=true
+    this.showIssue('')
   }
   tick=now=>{
     if(!this.cam)return
     this.raf=requestAnimationFrame(this.tick)
-    if(now-this.last<41||this.video.readyState<2||this.effect?.busy)return
-    this.last=now
     const video=this.video,sw=video.videoWidth,sh=video.videoHeight
+    if(document.hidden)return
+    if(now-this.lastFrame>6000&&!this.stalled){
+      this.stalled=true
+      this.problem('カメラから映像が届きません')
+    }
+    if(now-this.last<1000/fps-2||video.readyState<2||!sw||!sh||this.effect?.busy)return
+    if(video.paused||this.cam.getVideoTracks()[0]?.muted)return
+    this.lastFrame=this.last=now
+    if(this.stalled){
+      this.stalled=false
+      if(!this.filterError)this.showIssue('')
+    }
     const k=Math.max(W/sw,H/sh)
     const ctx=this.input.getContext('2d',{alpha:false})
     const raw=this.raw.getContext('2d',{alpha:false})
@@ -119,24 +173,29 @@ export class Studio {
     ctx.setTransform(-1,0,0,1,W,0)
     ctx.drawImage(this.raw,0,0)
     ctx.resetTransform()
-    let faces=[]
-    if(this.tracker) {
+    if(this.tracker&&!this.bypass&&now-this.detectedAt>=this.detectInterval) {
       try {
-        // Feed the tracker the original orientation, then project back onto the mirror.
-        faces=this.tracker.detect(this.raw,now,W,H,true,{scaleX:sw*k/W,scaleY:sh*k/H})
+        const start=performance.now()
+        this.faces=this.tracker.detect(this.raw,now,W,H,true,{scaleX:sw*k/W,scaleY:sh*k/H})
+        this.detectedAt=now
+        this.detectInterval=Math.min(250,Math.max(mobile?90:0,(performance.now()-start)*2))
       } catch {
+        this.faces=[]
         this.tracker.close();this.tracker=null
         this.notice('顔検出を停止しました。カメラを入れ直してください')
       }
     }
-    this.output.dataset.faces=faces.length
-    if(this.effect)this.effect.submit(this.input,faces,this.version)
-    else if(!this.inRoom)this.ctx.drawImage(this.input,0,0)
+    this.output.dataset.faces=this.faces.length
+    if(!this.inRoom||this.bypass){
+      this.ctx.drawImage(this.input,0,0)
+      if(this.output.dataset.ready!=='true')this.output.dataset.ready='true'
+    } else this.effect?.submit(this.input,this.faces,this.version)
   }
   async toggle(kind) {
     if(this[kind]||this[kind+'Request'])return this.off(kind)
     const camera=kind==='cam', key=kind+'Request'
     const name=camera?'カメラ':'マイク'
+    if(camera)this.showIssue('')
     const request={}
     this[key]=request
     this.change()
@@ -147,7 +206,7 @@ export class Studio {
     },30000)
     try {
       const stream=await navigator.mediaDevices.getUserMedia(camera?
-        {video:{width:{ideal:800},height:{ideal:600},frameRate:{ideal:24}},audio:false}:
+        {video:{width:{ideal:W},height:{ideal:H},frameRate:{ideal:fps},facingMode:{ideal:'user'}},audio:false}:
         {video:false,audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
       if(this[key]!==request)return stop(stream)
       request.stream=stream
@@ -155,7 +214,11 @@ export class Studio {
         this.video.srcObject=stream
         await this.video.play()
         if(this[key]!==request)return stop(stream)
-        this.last=0
+        this.last=this.detectedAt=this.detectInterval=0
+        this.lastFrame=performance.now()
+        this.stalled=false
+        this.faces=[]
+        if(this.filterError&&!this.bypass)this.showIssue(this.filterError,true)
         this.raw??=buffer()
         this.tracker?.reset()
         if(!this.tracker&&!this.tracking) {
@@ -184,6 +247,7 @@ export class Studio {
     stop(this[kind])
     this[kind]=null
     if(kind==='cam') {
+      this.showIssue('')
       this.video.srcObject=null
       cancelAnimationFrame(this.raf)
       this.blank()
@@ -193,6 +257,8 @@ export class Studio {
   }
   close() {
     this.closed=true
+    document.removeEventListener('visibilitychange',this.onVisible)
+    this.video.remove()
     this.off('mic')
     this.off('cam')
     this.tracker?.close()

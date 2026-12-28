@@ -1,4 +1,4 @@
-// Validate the untrusted VM result before it reaches an offscreen 2D canvas.
+// Validate the untrusted VM result before it reaches the staging canvas.
 const methods=new Set(('save restore beginPath closePath moveTo lineTo quadraticCurveTo bezierCurveTo '+
   'arc ellipse arcTo rect roundRect fillRect strokeRect clearRect rotate scale translate transform setTransform resetTransform').split(' '))
 const numbers=new Set('lineWidth globalAlpha miterLimit shadowBlur shadowOffsetX shadowOffsetY lineDashOffset'.split(' '))
@@ -25,9 +25,12 @@ function css(s) {
 export function paint(ctx,source,faces,topology,json) {
   const list=JSON.parse(json)
   check(Array.isArray(list)&&list.length<=4800)
-  ctx.reset()
+  if(typeof ctx.reset==='function')ctx.reset()
+  else ctx.canvas.width=ctx.canvas.width
   ctx.drawImage(source,0,0)
-  let fills=0, depth=0, meshes=0, effects=0, pathSize=0
+  let fills=0, depth=0, meshes=0, effects=0, pathSize=0, work=0, segments=0
+  // Bound repeated strokes of long paths and costly full-frame effects.
+  const budget = n => { work+=n; check(work<=20000) }
   for(const entry of list) {
     check(Array.isArray(entry)&&entry.length<=10)
     const [op,...args]=entry
@@ -36,6 +39,9 @@ export function paint(ctx,source,faces,topology,json) {
       check(args.every(valid))
       if(op==='save')check(++depth<=64)
       if(op==='restore')check(--depth>=0)
+      if(op==='beginPath')segments=0
+      if(op.endsWith('To')||['arc','rect','ellipse','roundRect'].includes(op))segments++
+      if(op.endsWith('Rect'))budget(8)
       ctx[op](...args)
     } else if(op==='=') {
       if(a==='fillStyle'||a==='strokeStyle')ctx[a]=style(ctx,b)
@@ -45,16 +51,19 @@ export function paint(ctx,source,faces,topology,json) {
       else throw Error('未対応の描画プロパティです')
     } else if(op==='stroke'||op==='fill'||op==='clip') {
       check(++fills<=500)
-      if(!args.length)ctx[op]()
+      if(!args.length){budget(segments+10);ctx[op]()}
       else {
         check(text(a?.path,4096)&&(pathSize+=a.path.length)<32000)
+        budget(a.path.length+10)
         ctx[op](new Path2D(a.path))
       }
     } else if(op==='fillText'||op==='strokeText') {
       check(text(a,256)&&valid(b)&&valid(c))
+      budget(100+a.length)
       ctx[op](a,b,c)
     } else if(op==='mesh') {
       check(++meshes<=8&&Number.isInteger(a)&&faces[a]&&text(b)&&valid(c)&&valid(d))
+      segments=topology.edges.length*2
       const p=faces[a].points
       ctx.save();ctx.strokeStyle=b;ctx.lineWidth=c;ctx.globalAlpha*=d
       ctx.beginPath()

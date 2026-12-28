@@ -160,3 +160,11 @@ pre{overflow:auto;padding:12px;line-height:1.6;background:#131416;color:#ffda78;
   .call header{overflow:hidden}
   #invite{padding:0 6px}
 }
+/* Keep the playsinline source in the viewport without showing the unfiltered video. */
+video.camera-source{position:fixed;inset:0 auto auto 0;width:2px;height:2px;opacity:.001;pointer-events:none}
+#camera-issue{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:9px;padding:12px;background:#17191cee;text-align:center;font-size:13px;line-height:1.5}
+#camera-issue span{max-width:32em;max-height:40%;overflow:auto;overflow-wrap:anywhere}
+#camera-issue button{font-size:12px}
+
+.camera-loading{display:none}
+#camera:not([hidden])[data-ready=false]+.camera-loading{display:grid;position:absolute;inset:0;place-items:center;font-size:13px;color:var(--muted)}
